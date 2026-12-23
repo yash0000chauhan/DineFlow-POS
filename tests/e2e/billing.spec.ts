@@ -18,6 +18,29 @@ test.use({ storageState: authFile("qaCashier") });
 
 let fx: QaFixtures;
 
+async function setServiceCharge(bps: number) {
+  const owner = await signedInClient("onboarding");
+  const { error } = await owner
+    .from("restaurants")
+    .update({ service_charge_bps: bps })
+    .eq("id", fx.restaurantId);
+  await owner.auth.signOut({ scope: "local" });
+  if (error) throw error;
+}
+
+async function reportTotalToday(): Promise<number> {
+  const owner = await signedInClient("onboarding");
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+  const { data, error } = await owner.rpc("sales_report", {
+    p_restaurant_id: fx.restaurantId,
+    p_from: today,
+    p_to: today,
+  });
+  await owner.auth.signOut({ scope: "local" });
+  if (error) throw error;
+  return (data as { summary: { total_billed: number } }).summary.total_billed;
+}
+
 async function cleanup() {
   const owner = await signedInClient("onboarding");
   const cashier = await signedInClient("qaCashier");
@@ -25,6 +48,7 @@ async function cleanup() {
   const { data: me } = await cashier.auth.getUser();
   await cancelOpenQaOrders(owner, fx.restaurantId, me.user!.id);
   await serveQaTickets(owner, fx.restaurantId);
+  await owner.from("restaurants").update({ service_charge_bps: 0 }).eq("id", fx.restaurantId);
   await Promise.all([owner, cashier].map((c) => c.auth.signOut({ scope: "local" })));
 }
 
@@ -90,6 +114,9 @@ test("dine-in: order, kitchen, incremental ticket, discount, cash, invoice, PDF,
   baseURL,
 }) => {
   const revenueBefore = await revenueToday();
+  const reportBefore = await reportTotalToday();
+  // Exercise the service charge too; restored at the end of this test and in cleanup.
+  await setServiceCharge(500);
 
   // 1–7: cashier takes a dine-in order at Q3 with notes, saves it and sends it to the kitchen.
   await page.goto("/tables");
@@ -156,8 +183,9 @@ test("dine-in: order, kitchen, incremental ticket, discount, cash, invoice, PDF,
     page.getByRole("heading", { name: `Checkout · Order #${first.orderNumber}` }),
   ).toBeVisible();
   await expect(page.getByTestId("checkout-line")).toHaveCount(3);
-  // 2 × 120 + 60 + 60 = 360; 10% off = 36 → 324; tax 5% = 16.20; total 340.20
-  await expect(page.getByTestId("amount-payable")).toHaveText("₹378.00");
+  // 2 × 120 + 60 + 60 = 360; service 5% = 18; tax 5% of 378 = 18.90 → 396.90.
+  // With 10% off: 324; service 16.20; tax 5% of 340.20 = 17.01 → 357.21.
+  await expect(page.getByTestId("amount-payable")).toHaveText("₹396.90");
   await page.getByRole("radio", { name: "Percent" }).click();
   await page.getByLabel("Discount (%)").fill("10");
   await page.getByRole("button", { name: /Confirm payment/ }).click();
@@ -166,21 +194,21 @@ test("dine-in: order, kitchen, incremental ticket, discount, cash, invoice, PDF,
   const totals = page.getByTestId("checkout-totals");
   await expect(totals).toContainText("Discount (10%)");
   await expect(totals).toContainText("−₹36.00");
-  await expect(totals).toContainText("Tax (5%)");
-  await expect(totals).toContainText("₹16.20");
-  await expect(page.getByTestId("amount-payable")).toHaveText("₹340.20");
+  await expect(totals).toContainText("Service charge (5%)₹16.20");
+  await expect(totals).toContainText("Tax (5%)₹17.01");
+  await expect(page.getByTestId("amount-payable")).toHaveText("₹357.21");
   await page.getByLabel("Cash received (₹)").fill("300");
   await page.getByRole("button", { name: /Confirm payment/ }).click();
   await expect(page.getByText("Cash received is less than the amount")).toBeVisible();
   await page.getByRole("button", { name: "₹500.00" }).click();
-  await expect(page.getByTestId("change-due")).toContainText("₹159.80");
-  await page.getByRole("button", { name: "Confirm payment · ₹340.20" }).click();
+  await expect(page.getByTestId("change-due")).toContainText("₹142.79");
+  await page.getByRole("button", { name: "Confirm payment · ₹357.21" }).click();
 
   // 20–21: invoice and PDF.
   const success = page.getByTestId("checkout-success");
   await expect(success.getByRole("heading", { name: "Payment recorded" })).toBeVisible();
-  await expect(success.getByTestId("paid-amount")).toHaveText("₹340.20");
-  await expect(success).toContainText("Change to return₹159.80");
+  await expect(success.getByTestId("paid-amount")).toHaveText("₹357.21");
+  await expect(success).toContainText("Change to return₹142.79");
   const invoiceNumber = (await success.locator(".font-mono").textContent())!;
   expect(invoiceNumber).toMatch(/^INV-\d{6}$/);
   const downloadPromise = page.waitForEvent("download");
@@ -197,15 +225,15 @@ test("dine-in: order, kitchen, incremental ticket, discount, cash, invoice, PDF,
   // 22–23: invoice history and stored payment.
   await page.goto(`/invoices?q=${invoiceNumber}&range=today`);
   const row = page.getByRole("row", { name: `Invoice ${invoiceNumber}` });
-  await expect(row).toContainText("₹340.20");
+  await expect(row).toContainText("₹357.21");
   await expect(row).toContainText(`#${first.orderNumber}`);
   await row.getByRole("link", { name: invoiceNumber, exact: true }).click();
   const invoice = page.getByTestId("invoice-document");
   await expect(invoice.getByTestId("invoice-number")).toHaveText(invoiceNumber);
   await expect(invoice.getByTestId("invoice-line")).toHaveCount(3);
-  await expect(invoice.getByTestId("invoice-total")).toHaveText("₹340.20");
-  await expect(invoice.getByTestId("invoice-payments")).toContainText("Cash₹340.20");
-  await expect(invoice).toContainText("Change returned: ₹159.80");
+  await expect(invoice.getByTestId("invoice-total")).toHaveText("₹357.21");
+  await expect(invoice.getByTestId("invoice-payments")).toContainText("Cash₹357.21");
+  await expect(invoice).toContainText("Change returned: ₹142.79");
   await expect(invoice).toContainText("Discount reason: Regular guest");
   await expect(invoice).toContainText("Cashier");
   await expect(invoice).toContainText("QA Cashier");
@@ -230,9 +258,13 @@ test("dine-in: order, kitchen, incremental ticket, discount, cash, invoice, PDF,
   await expect(q3.getByText("Available")).toBeVisible();
 
   // 25: dashboard revenue grew by exactly the invoice total.
-  expect((await revenueToday()) - revenueBefore).toBe(34020);
+  expect((await revenueToday()) - revenueBefore).toBe(35721);
+  // 32: the sales report counts the same invoice total once.
+  expect((await reportTotalToday()) - reportBefore).toBe(35721);
   await page.goto("/dashboard");
-  await expect(page.getByTestId("kpi-revenue")).toContainText(formatMoney(revenueBefore + 34020));
+  await expect(page.getByTestId("kpi-revenue")).toContainText(formatMoney(revenueBefore + 35721));
+
+  await setServiceCharge(0);
 
   // Payment does not close the kitchen tickets: the food still has to be finished and served.
   await kitchen.getByRole("button", { name: "Refresh" }).click();
@@ -251,7 +283,11 @@ test("dine-in: order, kitchen, incremental ticket, discount, cash, invoice, PDF,
   await kitchen.context().close();
 });
 
-test("takeaway paid by UPI with a reference", async ({ page }) => {
+test("takeaway paid by UPI with a reference stays in the kitchen until served", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
   const order = await apiOrder("takeaway");
   await page.goto(`/orders/${order.id}`);
   await page.getByRole("link", { name: "Checkout" }).click();
@@ -266,6 +302,18 @@ test("takeaway paid by UPI with a reference", async ({ page }) => {
     "UPI · Ref UTR908172635401₹252.00",
   );
   await expect(page.getByTestId("invoice-document")).toContainText("Takeaway");
+
+  const kitchen = await kitchenPage(browser, baseURL);
+  await kitchen.goto("/kitchen");
+  const ticket = kitchen
+    .getByTestId("kitchen-ticket")
+    .filter({ hasText: `Order #${order.number}` });
+  await expect(ticket).toBeVisible();
+  await ticket.getByRole("button", { name: /Start preparing/ }).click();
+  await ticket.getByRole("button", { name: /Mark ready/ }).click();
+  await ticket.getByRole("button", { name: /Mark served/ }).click();
+  await expect(ticket).toHaveCount(0);
+  await kitchen.context().close();
 });
 
 test("delivery paid by card; card numbers are refused", async ({ page }) => {

@@ -111,7 +111,7 @@ export const MODULES: readonly AppModule[] = [
     permission: "menu:view",
     showInNav: true,
   },
-  planned("reports", "Reports", "/reports", BarChart3, "P0", "reports:view"),
+  { ...planned("reports", "Reports", "/reports", BarChart3, "P0", "reports:view"), status: "done" },
   {
     key: "settings",
     name: "Settings",

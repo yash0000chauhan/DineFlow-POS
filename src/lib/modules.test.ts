@@ -29,6 +29,7 @@ describe("module registry", () => {
       "kitchen",
       "invoices",
       "menu",
+      "reports",
       "settings",
     ];
     expect(keysFor("owner")).toEqual(managers);

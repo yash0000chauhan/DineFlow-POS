@@ -26,6 +26,7 @@ for (const path of [
   "/orders?range=30d",
   "/kitchen",
   "/invoices",
+  "/reports",
 ]) {
   test(`${path} fits the screen without horizontal overflow`, async ({ page }) => {
     await page.goto(path);

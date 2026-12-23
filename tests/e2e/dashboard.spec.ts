@@ -81,6 +81,7 @@ test.describe("owner dashboard (The Urban Kitchen)", () => {
       "Kitchen Display",
       "Invoices",
       "Menu",
+      "Reports",
       "Settings",
     ]);
   });

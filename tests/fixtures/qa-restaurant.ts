@@ -10,6 +10,7 @@ export type QaFixtures = {
   dosaId: string;
   coffeeId: string;
   soldOutId: string;
+  thaliId: string;
   tableIds: string[];
 };
 
@@ -18,6 +19,7 @@ const ITEMS = [
   { name: "QA Masala Dosa", price: 12000, is_veg: true, is_available: true },
   { name: "QA Filter Coffee", price: 6000, is_veg: true, is_available: true },
   { name: "QA Sold Out Item", price: 9900, is_veg: false, is_available: false },
+  { name: "QA Veg Thali", price: 25000, is_veg: true, is_available: true },
 ] as const;
 const TABLES = ["Q1", "Q2", "Q3"];
 
@@ -110,6 +112,7 @@ export async function ensureQaFixtures(qaOwner: Client): Promise<QaFixtures> {
     dosaId: ids[0]!,
     coffeeId: ids[1]!,
     soldOutId: ids[2]!,
+    thaliId: ids[3]!,
     tableIds,
   };
 }

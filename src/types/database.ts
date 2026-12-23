@@ -897,6 +897,10 @@ export type Database = {
           subtotal: number;
         }[];
       };
+      sales_report: {
+        Args: { p_from: string; p_restaurant_id: string; p_to: string };
+        Returns: Json;
+      };
       save_order: {
         Args: {
           p_action?: string;

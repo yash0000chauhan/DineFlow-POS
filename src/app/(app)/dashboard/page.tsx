@@ -9,8 +9,10 @@ import {
   Wallet,
 } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { EmptyState } from "@/components/shared/empty-state";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { KpiCard } from "@/features/dashboard/components/kpi-card";
 import { PaymentChart } from "@/features/dashboard/components/payment-chart";
@@ -141,8 +143,15 @@ export default async function DashboardPage({
               <EmptyState
                 icon={BarChart3}
                 title={`No completed orders ${rangeLabel}`}
-                description="Revenue appears here as soon as bills are settled. Try a longer date range."
+                description="Revenue appears here as soon as bills are settled."
                 className="h-64"
+                action={
+                  range !== "30d" ? (
+                    <Button asChild variant="outline">
+                      <Link href="/dashboard?range=30d">Show last 30 days</Link>
+                    </Button>
+                  ) : null
+                }
               />
             )}
           </CardContent>
