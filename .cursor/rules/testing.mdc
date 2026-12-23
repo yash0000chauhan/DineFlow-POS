@@ -1,0 +1,23 @@
+---
+description: Testing strategy and verification rules
+alwaysApply: true
+---
+
+# Testing Rules
+
+## Commands
+- `npm run check` — typecheck + lint + Vitest. Must pass before every commit.
+- `npm run build` — production build. Must pass before every commit.
+- `npm run test:e2e` — Playwright (desktop + mobile Chromium). Builds and starts the app on port 3100.
+
+## What to test
+- Unit (Vitest): pure logic — money/bill calculation, Zod schemas, permission helpers, report aggregation, formatters.
+- Component (Vitest + Testing Library): forms with validation errors, cart behaviour.
+- E2E (Playwright): critical workflows — login, take order at POS, send to kitchen, mark ready, settle bill, record payment, download invoice.
+- Database: RLS policies verified with a second user that must be denied.
+
+## Rules
+- Never report a test as passing unless it was executed in this session; paste the real summary into `docs/PROGRESS.md`.
+- Never weaken or delete a failing test to make it pass; fix the cause or document why the test was wrong.
+- Use roles/labels (`getByRole`, `getByLabel`) in tests; `data-testid` only when no accessible handle exists.
+- Bug fixes come with a regression test.

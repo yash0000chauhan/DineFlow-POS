@@ -1,103 +1,116 @@
-import Image from "next/image";
+import { CheckCircle2, ChefHat, CircleAlert, Database } from "lucide-react";
 
-export default function Home() {
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { APP_NAME, APP_VERSION } from "@/lib/constants";
+import { readPublicEnv } from "@/lib/env";
+import { MODULES, type ModulePriority } from "@/lib/modules";
+import { cn } from "@/lib/utils";
+
+const PRIORITY_LABEL: Record<ModulePriority, string> = {
+  P0: "Core",
+  P1: "Operations",
+  P2: "Intelligence",
+};
+
+const STATUS_LABEL = { planned: "Planned", in_progress: "In progress", done: "Live" } as const;
+
+export default function HomePage() {
+  const env = readPublicEnv();
+  const priorities: ModulePriority[] = ["P0", "P1", "P2"];
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
-
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+    <div className="min-h-dvh">
+      <header className="bg-card border-b">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            <span className="bg-primary text-primary-foreground flex size-9 items-center justify-center rounded-lg">
+              <ChefHat className="size-5" aria-hidden />
+            </span>
+            <span className="text-lg font-semibold tracking-tight">{APP_NAME}</span>
+          </div>
+          <Badge variant="outline" className="font-mono">
+            v{APP_VERSION}
+          </Badge>
         </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl space-y-8 px-4 py-10 sm:px-6">
+        <section className="space-y-3">
+          <Badge className="bg-accent text-accent-foreground">Foundation build</Badge>
+          <h1 className="max-w-2xl text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+            Restaurant billing and operations, in one flow.
+          </h1>
+          <p className="text-muted-foreground max-w-2xl">
+            The project foundation is in place. Feature modules are delivered phase by phase and
+            appear in the application navigation only once they are complete and tested.
+          </p>
+        </section>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Database className="text-muted-foreground size-4" aria-hidden />
+              Backend configuration
+            </CardTitle>
+            <CardDescription>
+              Supabase connection settings read from the environment.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {env.ok ? (
+              <p className="text-success flex items-center gap-2 text-sm" data-testid="env-status">
+                <CheckCircle2 className="size-4" aria-hidden />
+                Supabase environment variables are configured.
+              </p>
+            ) : (
+              <div className="space-y-2" data-testid="env-status">
+                <p className="text-warning flex items-center gap-2 text-sm font-medium">
+                  <CircleAlert className="size-4" aria-hidden />
+                  Supabase is not configured yet.
+                </p>
+                <p className="text-muted-foreground text-sm">
+                  Copy <code className="font-mono">.env.example</code> to{" "}
+                  <code className="font-mono">.env.local</code> and set the project URL and
+                  publishable key.
+                </p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <section className="space-y-6" aria-labelledby="modules-heading">
+          <h2 id="modules-heading" className="text-xl font-semibold tracking-tight">
+            Module roadmap
+          </h2>
+          {priorities.map((priority) => (
+            <div key={priority} className="space-y-3">
+              <h3 className="text-muted-foreground text-sm font-medium">
+                {priority} · {PRIORITY_LABEL[priority]}
+              </h3>
+              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {MODULES.filter((mod) => mod.priority === priority).map((mod) => (
+                  <li
+                    key={mod.key}
+                    className="bg-card flex items-center justify-between gap-3 rounded-lg border px-4 py-3"
+                  >
+                    <span className="flex items-center gap-3 text-sm font-medium">
+                      <mod.icon className="text-primary size-4" aria-hidden />
+                      {mod.name}
+                    </span>
+                    <Badge
+                      variant="secondary"
+                      className={cn(mod.status === "done" && "bg-success text-success-foreground")}
+                    >
+                      {STATUS_LABEL[mod.status]}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
       </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
     </div>
   );
 }

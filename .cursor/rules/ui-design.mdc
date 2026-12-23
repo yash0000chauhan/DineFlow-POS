@@ -1,0 +1,38 @@
+---
+description: DineFlow visual design system and UX rules
+globs: src/**/*.tsx
+alwaysApply: false
+---
+
+# UI / UX Rules
+
+## Brand tokens (defined once in `src/app/globals.css`)
+| Token | Value | Use |
+|---|---|---|
+| `primary` | #EA580C | Primary actions, active nav, key highlights |
+| `accent` | #FFF7ED | Soft highlight backgrounds, selected rows |
+| `background` | #F8FAFC | App background |
+| `foreground` | #0F172A | Body text |
+| `success` | #16A34A | Paid, ready, served, positive deltas |
+| `warning` / `destructive` | #D97706 / #DC2626 | Pending / errors, cancellations |
+
+Use semantic Tailwind classes (`bg-primary`, `text-muted-foreground`, `bg-success`). Never hardcode hex in components.
+
+## Typography & layout
+- Geist Sans for UI, Geist Mono for numbers in receipts/IDs. Use `tabular-nums` for money columns.
+- Spacing scale: 4/6/8 for page padding; cards `rounded-xl border bg-card`; subtle borders, minimal shadows.
+- Page structure: PageHeader (title, description, primary action) → filters → content.
+- Icons: Lucide only, `size-4` inline, `size-5` in nav.
+
+## Responsiveness
+- Must work at 375px (mobile), 768px (tablet) and ≥1280px (desktop).
+- Sidebar collapses to a Sheet on < lg. POS uses a two-pane layout on tablet+ and a bottom cart sheet on mobile.
+- Touch targets ≥ 40px on POS and kitchen screens.
+
+## States (every data view must have all four)
+Loading (Skeleton), empty (EmptyState with next action), error (inline Alert with retry), success.
+
+## Feedback & accessibility
+- Every mutation shows a pending state on its button and a Sonner toast on success/failure.
+- Destructive actions require a confirmation Dialog.
+- Labels on every input, `aria-hidden` on decorative icons, visible focus rings, colour is never the only signal.

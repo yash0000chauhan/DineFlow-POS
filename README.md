@@ -1,36 +1,70 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# DineFlow POS
 
-## Getting Started
+Restaurant billing and management software: point of sale, table management, kitchen display,
+billing with payment recording, invoices, menu management, reports and settings.
 
-First, run the development server:
+> **Status:** Phase 0 (foundation) complete. Feature modules are delivered phase by phase — see
+> [`docs/PROGRESS.md`](docs/PROGRESS.md).
+
+## Tech stack
+
+Next.js 16 (App Router) · React 19 · TypeScript (strict) · Tailwind CSS v4 · shadcn/ui ·
+Supabase (Postgres, Auth, Realtime) · Zod · React Hook Form · Zustand · Recharts · Lucide ·
+Sonner · jsPDF · Vitest · Playwright · Vercel.
+
+## Getting started
+
+Requirements: Node.js ≥ 22, npm, a Supabase project.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # fill in Supabase URL and publishable key
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Without Supabase credentials the app still builds and runs; the home page and `/api/health`
+report that the backend is not configured.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Script                        | Description                                                                   |
+| ----------------------------- | ----------------------------------------------------------------------------- |
+| `npm run dev`                 | Start the development server                                                  |
+| `npm run build` / `npm start` | Production build / serve                                                      |
+| `npm run check`               | Typecheck, lint and unit tests                                                |
+| `npm test`                    | Vitest unit tests                                                             |
+| `npm run test:e2e`            | Playwright E2E (desktop + mobile); run `npx playwright install chromium` once |
+| `npm run format`              | Prettier                                                                      |
 
-## Learn More
+## Project structure
 
-To learn more about Next.js, take a look at the following resources:
+```
+src/app/            routes, layouts, route handlers
+src/features/       one folder per module (actions, queries, schemas, components)
+src/components/     ui (shadcn), layout, shared
+src/lib/            env, money, supabase clients, module registry
+src/stores/         Zustand stores
+supabase/migrations SQL schema, RLS policies, functions
+tests/              unit and e2e suites
+docs/               PRD, architecture, database, plan, test plan, progress
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Documentation
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- [Product requirements](docs/PRD.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Database design](docs/DATABASE.md)
+- [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
+- [Test plan](docs/TEST_PLAN.md)
+- [Progress log](docs/PROGRESS.md)
 
-## Deploy on Vercel
+## Security
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Row Level Security on every table, Zod validation on every server input, role checks on every
+sensitive action, no service-role key in the application runtime, security headers via
+`next.config.ts`. See [`.cursor/rules/security.mdc`](.cursor/rules/security.mdc).
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Deployment
+
+Vercel with environment variables `NEXT_PUBLIC_SUPABASE_URL` and
+`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Health check: `GET /api/health`.

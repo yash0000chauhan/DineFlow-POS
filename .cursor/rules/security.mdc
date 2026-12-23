@@ -1,0 +1,32 @@
+---
+description: Security rules for auth, authorization, validation, secrets and database access
+alwaysApply: true
+---
+
+# Security Rules
+
+## Secrets
+- Only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` may reach the browser.
+- `SUPABASE_SERVICE_ROLE_KEY` is never imported by application code; it is for local admin scripts only.
+- Never commit `.env.local`; never log tokens, keys or full user objects.
+
+## Authentication & authorization
+- Supabase Auth with cookie sessions via `@supabase/ssr`. Session refresh happens in `src/proxy.ts`.
+- Use `supabase.auth.getUser()` / `getClaims()` (verified) on the server — never trust `getSession()` alone for authorization.
+- Roles: `owner`, `manager`, `cashier`, `waiter`, `kitchen`. Every Server Action checks the role before acting.
+- Authorization is enforced twice: in the Server Action (UX + early exit) and by Postgres Row Level Security (source of truth).
+
+## Database
+- RLS enabled on every table, scoped by `restaurant_id` via a `is_member_of(restaurant_id)`-style helper.
+- `security definer` functions set `search_path = ''` and re-check membership/role inside.
+- No string-built SQL; use the Supabase query builder or parameterised RPCs.
+- Money-critical operations are atomic Postgres functions; invoices and payments are append-only (void, never delete).
+- Sensitive actions (voids, refunds, discounts above threshold, role changes, settings) write an audit log row.
+
+## Input validation
+- Every Server Action and Route Handler parses input with Zod (`safeParse`) before any DB call and returns field errors.
+- Validate IDs as UUIDs, clamp numeric ranges, cap string lengths.
+
+## Web
+- Security headers are set in `next.config.ts` (X-Frame-Options, nosniff, HSTS, Referrer-Policy, Permissions-Policy).
+- Escape user content; never use `dangerouslySetInnerHTML` with user data.

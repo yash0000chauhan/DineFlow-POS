@@ -1,0 +1,28 @@
+---
+description: DineFlow POS project overview, non-negotiable product rules and workflow
+alwaysApply: true
+---
+
+# DineFlow POS — Project Rules
+
+DineFlow POS is a restaurant billing and management SaaS (POS, tables, orders, kitchen display,
+billing, invoices, menu, reports, settings; later inventory, customers, staff, audit logs, AI insights).
+
+## Stack (do not swap without updating docs/ARCHITECTURE.md)
+Next.js 16 App Router · React 19 · TypeScript strict · Tailwind CSS v4 · shadcn/ui (radix-nova) ·
+Supabase Postgres + Auth (`@supabase/ssr`) · Zod 4 · React Hook Form · Zustand (client-only UI state) ·
+Recharts · Lucide · Sonner · jsPDF · Vitest · Playwright · Vercel.
+
+## Non-negotiable product rules
+- No fake functionality, mock data in production paths, or hardcoded analytics. Every number shown comes from the database.
+- No buttons or links that do nothing. A module appears in navigation only when its status in `src/lib/modules.ts` is `done`.
+- No fake payment gateway. Payments are *recorded* (cash, card, UPI, other) with a reference; no card processing is simulated.
+- No silent error handling: every caught error is surfaced to the user (Sonner toast / inline message) or logged with `console.error`, never swallowed.
+- Never claim a test passed unless it was actually run in this session.
+
+## Workflow
+- Read `docs/PROGRESS.md` and `docs/IMPLEMENTATION_PLAN.md` before starting work.
+- Work phase by phase. After each phase: `npm run check` and `npm run build` must pass, then update `docs/PROGRESS.md`, then commit.
+- Preserve working features; run the existing tests before and after changes.
+- Commit messages: Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`).
+- Never commit `.env*` files other than `.env.example`.

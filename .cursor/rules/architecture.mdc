@@ -1,0 +1,42 @@
+---
+description: Folder structure, data flow and coding conventions for DineFlow POS
+alwaysApply: true
+---
+
+# Architecture Rules
+
+## Folder structure
+```
+src/app/                 Routes only (pages, layouts, route handlers). Thin: compose features.
+  (auth)/                Public auth routes (login).
+  (app)/                 Authenticated app shell + module routes.
+  api/                   Route handlers (health, PDF, webhooks). Prefer Server Actions for mutations.
+src/features/<module>/   Vertical slice per module:
+  actions.ts             "use server" mutations (validate -> authorize -> execute -> revalidate)
+  queries.ts             server-only reads
+  schemas.ts             Zod schemas shared by forms and actions
+  components/            Module UI
+src/components/ui/       shadcn primitives (generated; edit sparingly)
+src/components/layout/   App shell, sidebar, header
+src/components/shared/   Reusable composed components (EmptyState, PageHeader, DataTable...)
+src/lib/                 Framework-agnostic helpers (money, env, supabase clients, constants)
+src/stores/              Zustand stores (client UI state only, e.g. POS cart)
+src/hooks/               Client hooks
+src/types/               Shared types incl. generated `database.ts`
+supabase/migrations/     SQL migrations (schema, RLS, functions). Source of truth for the DB.
+tests/unit, tests/e2e    Vitest and Playwright suites (unit tests may also sit next to source as *.test.ts)
+```
+
+## Data flow
+- Reads: Server Components call `features/<m>/queries.ts` with the request-scoped Supabase client (`@/lib/supabase/server`).
+- Writes: Server Actions in `features/<m>/actions.ts` return `ActionResult<T>` from `@/lib/action-result`. Never throw raw errors to the client.
+- Multi-row or money-critical writes (place order, settle bill, record payment) run in a Postgres function (RPC) so they are atomic.
+- Realtime (kitchen display, table status) uses Supabase Realtime subscriptions in client components.
+- Zustand is for ephemeral client state only (cart, UI). Server data is never duplicated into Zustand as a cache.
+
+## Conventions
+- Money is integer minor units (paise); rates are basis points. Use `@/lib/money`. Never use floats for money.
+- Import alias `@/*`. Named exports except Next.js route files.
+- Server-only modules import `"server-only"`.
+- Keep components small; extract once a file exceeds ~250 lines.
+- No new dependency without a clear need; prefer what is already installed.
