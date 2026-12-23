@@ -25,10 +25,19 @@ export const DEMO_ACCOUNTS = {
 
 export type DemoAccount = keyof typeof DEMO_ACCOUNTS;
 
-export function demoPassword(): string {
-  const password = process.env.DEMO_PASSWORD;
+/** Accounts shared with reviewers; every other demo account uses the private password. */
+export const REVIEWER_ACCOUNTS: readonly DemoAccount[] = [
+  "urbanManager",
+  "urbanCashier",
+  "urbanWaiter",
+  "urbanKitchen",
+];
+
+export function demoPassword(account: DemoAccount): string {
+  const name = REVIEWER_ACCOUNTS.includes(account) ? "DEMO_PASSWORD" : "DEMO_PRIVATE_PASSWORD";
+  const password = process.env[name];
   if (!password) {
-    throw new Error("DEMO_PASSWORD is not set. Add it to .env.local and run `npm run db:seed`.");
+    throw new Error(`${name} is not set. Add it to .env.local (see .env.example).`);
   }
   return password;
 }

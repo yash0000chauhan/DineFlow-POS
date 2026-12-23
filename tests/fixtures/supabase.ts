@@ -13,7 +13,7 @@ export async function signedInClient(account: DemoAccount): Promise<SupabaseClie
   );
   const { error } = await client.auth.signInWithPassword({
     email: DEMO_ACCOUNTS[account],
-    password: demoPassword(),
+    password: demoPassword(account),
   });
   if (error) throw new Error(`Sign-in failed for ${account}: ${error.message}`);
   return client;

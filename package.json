@@ -21,6 +21,7 @@
     "db:advisors": "node scripts/supabase-remote.mjs advisors",
     "db:migrations": "node scripts/supabase-remote.mjs migrations",
     "db:seed": "node scripts/seed-demo.mjs",
+    "db:rotate-passwords": "node scripts/rotate-demo-passwords.mjs",
     "test:integration": "vitest run --config vitest.integration.config.mts"
   },
   "dependencies": {

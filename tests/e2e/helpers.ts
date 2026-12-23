@@ -9,7 +9,7 @@ export function authFile(account: DemoAccount) {
 export async function signInViaUi(page: Page, account: DemoAccount, next?: string) {
   await page.goto(next ? `/login?next=${encodeURIComponent(next)}` : "/login");
   await page.getByLabel("Email").fill(DEMO_ACCOUNTS[account]);
-  await page.getByLabel("Password", { exact: true }).fill(demoPassword());
+  await page.getByLabel("Password", { exact: true }).fill(demoPassword(account));
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 

@@ -6,16 +6,30 @@ begin;
 -- ---------------------------------------------------------------------------
 -- Demo auth users (email confirmed, password from DEMO_PASSWORD)
 -- ---------------------------------------------------------------------------
-with demo_users (id, email, full_name) as (
-  values
-    ('d0000000-0000-4000-8000-000000000001'::uuid, 'owner@spiceroute.example.com', 'Aarav Mehta'),
-    ('d0000000-0000-4000-8000-000000000002'::uuid, 'manager@spiceroute.example.com', 'Priya Sharma'),
-    ('d0000000-0000-4000-8000-000000000003'::uuid, 'cashier@spiceroute.example.com', 'Rohan Verma'),
-    ('d0000000-0000-4000-8000-000000000004'::uuid, 'waiter@spiceroute.example.com', 'Kabir Singh'),
-    ('d0000000-0000-4000-8000-000000000005'::uuid, 'kitchen@spiceroute.example.com', 'Meera Iyer'),
-    ('d0000000-0000-4000-8000-000000000006'::uuid, 'owner@coastalcurry.example.com', 'Anjali Nair'),
-    ('d0000000-0000-4000-8000-000000000007'::uuid, 'qa.onboarding@dineflow.example.com', 'QA Onboarding')
-)
+create temp table seed_users (
+  id uuid primary key, email text not null, full_name text not null, password text not null
+) on commit drop;
+insert into seed_users values
+  ('d0000000-0000-4000-8000-000000000001', 'owner@spiceroute.example.com', 'Aarav Mehta', '__DEMO_PRIVATE_PASSWORD__'),
+  ('d0000000-0000-4000-8000-000000000002', 'manager@spiceroute.example.com', 'Priya Sharma', '__DEMO_PRIVATE_PASSWORD__'),
+  ('d0000000-0000-4000-8000-000000000003', 'cashier@spiceroute.example.com', 'Rohan Verma', '__DEMO_PRIVATE_PASSWORD__'),
+  ('d0000000-0000-4000-8000-000000000004', 'waiter@spiceroute.example.com', 'Kabir Singh', '__DEMO_PRIVATE_PASSWORD__'),
+  ('d0000000-0000-4000-8000-000000000005', 'kitchen@spiceroute.example.com', 'Meera Iyer', '__DEMO_PRIVATE_PASSWORD__'),
+  ('d0000000-0000-4000-8000-000000000006', 'owner@coastalcurry.example.com', 'Anjali Nair', '__DEMO_PRIVATE_PASSWORD__'),
+  ('d0000000-0000-4000-8000-000000000007', 'qa.onboarding@dineflow.example.com', 'QA Onboarding', '__DEMO_PRIVATE_PASSWORD__');
+
+-- Refuse to touch an existing account whose fixed id or email belongs to someone else.
+do $$
+begin
+  if exists (
+    select 1 from seed_users s join auth.users u on u.id = s.id where lower(u.email) <> lower(s.email)
+  ) or exists (
+    select 1 from seed_users s join auth.users u on lower(u.email) = lower(s.email) where u.id <> s.id
+  ) then
+    raise exception 'Seed refused: a fixed demo user id or email belongs to a different account';
+  end if;
+end $$;
+
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
   raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
@@ -23,14 +37,14 @@ insert into auth.users (
 )
 select
   '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', u.email,
-  extensions.crypt('__DEMO_PASSWORD__', extensions.gen_salt('bf')), now(),
+  extensions.crypt(u.password, extensions.gen_salt('bf')), now(),
   '{"provider":"email","providers":["email"]}'::jsonb,
   jsonb_build_object('full_name', u.full_name), now(), now(),
   '', '', '', ''
-from demo_users u
+from seed_users u
+-- Existing accounts keep their password; rotate with `npm run db:rotate-passwords`.
 on conflict (id) do update
-set encrypted_password = excluded.encrypted_password,
-    email_confirmed_at = coalesce(auth.users.email_confirmed_at, excluded.email_confirmed_at),
+set email_confirmed_at = coalesce(auth.users.email_confirmed_at, excluded.email_confirmed_at),
     updated_at = now();
 
 insert into auth.identities (id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
@@ -39,14 +53,14 @@ select
   jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true),
   now(), now(), now()
 from auth.users u
-where u.id::text like 'd0000000-0000-4000-8000-00000000000%'
+where u.id in (select id from seed_users)
 on conflict (provider_id, provider) do nothing;
 
 -- Profiles are created by the on_auth_user_created trigger; fill names for pre-existing rows.
 insert into public.profiles (id, full_name)
 select u.id, u.raw_user_meta_data ->> 'full_name'
 from auth.users u
-where u.id::text like 'd0000000-0000-4000-8000-00000000000%'
+where u.id in (select id from seed_users)
 on conflict (id) do nothing;
 
 -- ---------------------------------------------------------------------------

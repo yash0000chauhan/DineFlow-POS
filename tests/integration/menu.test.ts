@@ -62,13 +62,25 @@ afterAll(async () => {
 
 describe("menu price changes", () => {
   it("never rewrite historical order lines or invoices", async () => {
-    const before = await manager
+    const recent = await manager
       .from("order_items")
-      .select("id, unit_price")
+      .select("id, order_id")
       .eq("menu_item_id", item.id)
       .order("created_at")
       .limit(20);
-    expect(before.data!.length).toBeGreaterThan(0);
+    const ids = new Set(recent.data!.map((l) => l.id));
+    const linePrices = async () => {
+      const { data, error } = await manager.rpc("order_line_prices", {
+        p_order_ids: [...new Set(recent.data!.map((l) => l.order_id))],
+      });
+      if (error) throw error;
+      return data
+        .filter((l) => ids.has(l.order_item_id))
+        .map((l) => ({ id: l.order_item_id, unit_price: l.unit_price }));
+    };
+    const before = { data: await linePrices() };
+    expect(before.data.length).toBe(ids.size);
+    expect(before.data.length).toBeGreaterThan(0);
     expect(before.data!.every((l) => l.unit_price === item.price)).toBe(true);
     const invoiceBefore = await manager
       .from("invoices")
@@ -88,13 +100,7 @@ describe("menu price changes", () => {
     expect(error).toBeNull();
     expect(updated?.price).toBe(newPrice);
 
-    const after = await manager
-      .from("order_items")
-      .select("id, unit_price")
-      .in(
-        "id",
-        before.data!.map((l) => l.id),
-      );
+    const after = { data: await linePrices() };
     const afterById = new Map(after.data!.map((l) => [l.id, l.unit_price]));
     for (const line of before.data!) expect(afterById.get(line.id)).toBe(line.unit_price);
 

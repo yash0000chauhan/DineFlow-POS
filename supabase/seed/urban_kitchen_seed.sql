@@ -8,14 +8,28 @@ begin;
 -- ---------------------------------------------------------------------------
 -- Staff accounts
 -- ---------------------------------------------------------------------------
-with demo_users (id, email, full_name) as (
-  values
-    ('d0000000-0000-4000-8000-000000000008'::uuid, 'owner@urbankitchen.example.com', 'Rahul Kapoor'),
-    ('d0000000-0000-4000-8000-000000000009'::uuid, 'manager@urbankitchen.example.com', 'Sneha Reddy'),
-    ('d0000000-0000-4000-8000-000000000010'::uuid, 'cashier@urbankitchen.example.com', 'Arjun Nair'),
-    ('d0000000-0000-4000-8000-000000000011'::uuid, 'waiter@urbankitchen.example.com', 'Vikram Joshi'),
-    ('d0000000-0000-4000-8000-000000000012'::uuid, 'kitchen@urbankitchen.example.com', 'Farhan Qureshi')
-)
+create temp table seed_users (
+  id uuid primary key, email text not null, full_name text not null, password text not null
+) on commit drop;
+insert into seed_users values
+  ('d0000000-0000-4000-8000-000000000008', 'owner@urbankitchen.example.com', 'Rahul Kapoor', '__DEMO_PRIVATE_PASSWORD__'),
+  ('d0000000-0000-4000-8000-000000000009', 'manager@urbankitchen.example.com', 'Sneha Reddy', '__DEMO_PASSWORD__'),
+  ('d0000000-0000-4000-8000-000000000010', 'cashier@urbankitchen.example.com', 'Arjun Nair', '__DEMO_PASSWORD__'),
+  ('d0000000-0000-4000-8000-000000000011', 'waiter@urbankitchen.example.com', 'Vikram Joshi', '__DEMO_PASSWORD__'),
+  ('d0000000-0000-4000-8000-000000000012', 'kitchen@urbankitchen.example.com', 'Farhan Qureshi', '__DEMO_PASSWORD__');
+
+-- Refuse to touch an existing account whose fixed id or email belongs to someone else.
+do $$
+begin
+  if exists (
+    select 1 from seed_users s join auth.users u on u.id = s.id where lower(u.email) <> lower(s.email)
+  ) or exists (
+    select 1 from seed_users s join auth.users u on lower(u.email) = lower(s.email) where u.id <> s.id
+  ) then
+    raise exception 'Seed refused: a fixed demo user id or email belongs to a different account';
+  end if;
+end $$;
+
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
   raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
@@ -23,14 +37,14 @@ insert into auth.users (
 )
 select
   '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', u.email,
-  extensions.crypt('__DEMO_PASSWORD__', extensions.gen_salt('bf')), now(),
+  extensions.crypt(u.password, extensions.gen_salt('bf')), now(),
   '{"provider":"email","providers":["email"]}'::jsonb,
   jsonb_build_object('full_name', u.full_name), now(), now(),
   '', '', '', ''
-from demo_users u
+from seed_users u
+-- Existing accounts keep their password; rotate with `npm run db:rotate-passwords`.
 on conflict (id) do update
-set encrypted_password = excluded.encrypted_password,
-    email_confirmed_at = coalesce(auth.users.email_confirmed_at, excluded.email_confirmed_at),
+set email_confirmed_at = coalesce(auth.users.email_confirmed_at, excluded.email_confirmed_at),
     updated_at = now();
 
 insert into auth.identities (id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)

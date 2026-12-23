@@ -54,12 +54,19 @@ async function save(client: Client, a: SaveArgs) {
 async function lines(orderId: string) {
   const { data } = await qa
     .from("order_items")
-    .select(
-      "id, menu_item_id, item_name, unit_price, quantity, notes, kitchen_status, kot_number, sent_at",
-    )
+    .select("id, menu_item_id, item_name, quantity, notes, kitchen_status, kot_number, sent_at")
     .eq("order_id", orderId)
     .order("created_at");
-  return data ?? [];
+  const { data: prices, error } = await qa.rpc("order_line_prices", { p_order_ids: [orderId] });
+  if (error) throw error;
+  const byId = new Map(prices.map((p) => [p.order_item_id, p.unit_price]));
+  return (data ?? []).map((l) => ({ ...l, unit_price: byId.get(l.id) }));
+}
+
+async function subtotalOf(orderId: string) {
+  const { data, error } = await qa.rpc("order_subtotals", { p_order_ids: [orderId] });
+  if (error) throw error;
+  return data[0]?.subtotal;
 }
 
 beforeAll(async () => {
@@ -102,13 +109,13 @@ describe("order creation", () => {
     expect(error).toBeNull();
     expect(data!.subtotal).toBe(2 * 12000 + 6000);
 
-    const { data: order } = await qa.from("orders").select("*").eq("id", data!.order_id).single();
-    expect(order).toMatchObject({
-      type: "takeaway",
-      status: "open",
-      table_id: null,
-      subtotal: 30000,
-    });
+    const { data: order } = await qa
+      .from("orders")
+      .select("type, status, table_id, created_by")
+      .eq("id", data!.order_id)
+      .single();
+    expect(order).toMatchObject({ type: "takeaway", status: "open", table_id: null });
+    expect(await subtotalOf(data!.order_id)).toBe(30000);
     const { data: me } = await qa.auth.getUser();
     expect(order!.created_by).toBe(me.user!.id);
 
@@ -486,12 +493,7 @@ describe("price history and dashboard", () => {
     await qa.from("menu_items").update({ price: 15000 }).eq("id", fx.dosaId);
     try {
       expect((await lines(created.data!.order_id))[0]!.unit_price).toBe(12000);
-      const { data: order } = await qa
-        .from("orders")
-        .select("subtotal")
-        .eq("id", created.data!.order_id)
-        .single();
-      expect(order!.subtotal).toBe(24000);
+      expect(await subtotalOf(created.data!.order_id)).toBe(24000);
     } finally {
       await qa.from("menu_items").update({ price: 12000 }).eq("id", fx.dosaId);
     }

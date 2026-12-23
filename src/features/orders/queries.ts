@@ -64,6 +64,25 @@ export type OrderDetail = {
   lines: OrderLine[];
 };
 
+/**
+ * Order amounts for roles allowed to see them (owner, manager, cashier, waiter). The database only
+ * exposes prices through these functions, so other roles (kitchen) get empty maps.
+ */
+export async function orderSubtotals(orderIds: string[]): Promise<Map<string, number>> {
+  if (orderIds.length === 0) return new Map();
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("order_subtotals", { p_order_ids: orderIds });
+  if (error) throw new Error(`Could not load order amounts: ${error.message}`);
+  return new Map(data.map((r) => [r.order_id, r.subtotal]));
+}
+
+async function linePrices(orderIds: string[]): Promise<Map<string, number>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("order_line_prices", { p_order_ids: orderIds });
+  if (error) throw new Error(`Could not load item prices: ${error.message}`);
+  return new Map(data.map((r) => [r.order_item_id, r.unit_price]));
+}
+
 export async function getPosMenu(restaurantId: string) {
   const supabase = await createClient();
   const [categories, items] = await Promise.all([
@@ -157,7 +176,7 @@ export async function getOrderDetail(
   const { data: order, error } = await supabase
     .from("orders")
     .select(
-      "id, order_number, type, status, held_at, table_id, guests, customer_name, customer_phone, delivery_address, notes, cancel_reason, subtotal, created_at, closed_at, created_by",
+      "id, order_number, type, status, held_at, table_id, guests, customer_name, customer_phone, delivery_address, notes, cancel_reason, created_at, closed_at, created_by",
     )
     .eq("restaurant_id", restaurantId)
     .eq("id", orderId)
@@ -165,18 +184,18 @@ export async function getOrderDetail(
   if (error) throw new Error(`Could not load order: ${error.message}`);
   if (!order) return null;
 
-  const [items, table, names] = await Promise.all([
+  const [items, table, names, prices, subtotals] = await Promise.all([
     supabase
       .from("order_items")
-      .select(
-        "id, menu_item_id, item_name, unit_price, quantity, notes, kitchen_status, kot_number, sent_at",
-      )
+      .select("id, menu_item_id, item_name, quantity, notes, kitchen_status, kot_number, sent_at")
       .eq("order_id", order.id)
       .order("created_at"),
     order.table_id
       ? supabase.from("dining_tables").select("label").eq("id", order.table_id).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
     staffNames(order.created_by ? [order.created_by] : []),
+    linePrices([order.id]),
+    orderSubtotals([order.id]),
   ]);
   if (items.error) throw new Error(`Could not load order items: ${items.error.message}`);
 
@@ -194,7 +213,7 @@ export async function getOrderDetail(
     deliveryAddress: order.delivery_address,
     notes: order.notes,
     cancelReason: order.cancel_reason,
-    subtotal: order.subtotal,
+    subtotal: subtotals.get(order.id) ?? 0,
     createdAt: order.created_at,
     closedAt: order.closed_at,
     staffName: order.created_by ? (names.get(order.created_by) ?? null) : null,
@@ -202,7 +221,7 @@ export async function getOrderDetail(
       id: l.id,
       menuItemId: l.menu_item_id,
       name: l.item_name,
-      unitPrice: l.unit_price,
+      unitPrice: prices.get(l.id) ?? 0,
       quantity: l.quantity,
       notes: l.notes,
       kitchenStatus: l.kitchen_status,
@@ -254,7 +273,7 @@ export async function listOrders(restaurantId: string, timeZone: string, filters
   let query = supabase
     .from("orders")
     .select(
-      "id, order_number, type, status, held_at, table_id, customer_name, created_by, created_at, subtotal",
+      "id, order_number, type, status, held_at, table_id, customer_name, created_by, created_at",
       {
         count: "exact",
       },
@@ -292,13 +311,14 @@ export async function listOrders(restaurantId: string, timeZone: string, filters
   const tableIds = [
     ...new Set(data.map((o) => o.table_id).filter((id): id is string => id !== null)),
   ];
-  const [tables, names] = await Promise.all([
+  const [tables, names, subtotals] = await Promise.all([
     tableIds.length
       ? supabase.from("dining_tables").select("id, label").in("id", tableIds)
       : Promise.resolve({ data: [] as { id: string; label: string }[], error: null }),
     staffNames([
       ...new Set(data.map((o) => o.created_by).filter((id): id is string => id !== null)),
     ]),
+    orderSubtotals(data.map((o) => o.id)),
   ]);
   const labels = new Map((tables.data ?? []).map((t) => [t.id, t.label]));
 
@@ -312,7 +332,7 @@ export async function listOrders(restaurantId: string, timeZone: string, filters
     customerName: o.customer_name,
     staffName: o.created_by ? (names.get(o.created_by) ?? null) : null,
     createdAt: o.created_at,
-    subtotal: o.subtotal,
+    subtotal: subtotals.get(o.id) ?? 0,
   }));
 
   return { rows, total: count ?? 0 };

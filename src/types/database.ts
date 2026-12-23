@@ -882,6 +882,21 @@ export type Database = {
         Args: { p_range?: string; p_restaurant_id: string };
         Returns: Json;
       };
+      order_line_prices: {
+        Args: { p_order_ids: string[] };
+        Returns: {
+          order_id: string;
+          order_item_id: string;
+          unit_price: number;
+        }[];
+      };
+      order_subtotals: {
+        Args: { p_order_ids: string[] };
+        Returns: {
+          order_id: string;
+          subtotal: number;
+        }[];
+      };
       save_order: {
         Args: {
           p_action?: string;
