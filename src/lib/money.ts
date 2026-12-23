@@ -24,6 +24,41 @@ export function formatMoney(
   return new Intl.NumberFormat(locale, { style: "currency", currency }).format(fromMinor(minor));
 }
 
+/** Short form for chart axes and dense cards, e.g. ₹1.2L, ₹45K. */
+export function formatMoneyCompact(
+  minor: number,
+  currency: string = DEFAULT_CURRENCY,
+  locale: string = DEFAULT_LOCALE,
+): string {
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency,
+    notation: "compact",
+    maximumFractionDigits: 1,
+  }).format(fromMinor(minor));
+}
+
+const RUPEE_INPUT = /^(\d{1,7})(?:\.(\d{1,2}))?$/;
+
+/**
+ * Parses a price typed by a person ("249", "249.5", "249.50") into paise using string
+ * arithmetic, so no floating-point rounding is involved. Returns null if malformed.
+ */
+export function parseMajorToMinor(input: string): number | null {
+  const match = RUPEE_INPUT.exec(input.trim());
+  if (!match) return null;
+  const whole = Number(match[1]);
+  const fraction = Number((match[2] ?? "").padEnd(2, "0"));
+  return whole * 100 + fraction;
+}
+
+/** Inverse of parseMajorToMinor for prefilling inputs: 24950 → "249.50", 24900 → "249". */
+export function minorToInput(minor: number): string {
+  const whole = Math.trunc(minor / 100);
+  const fraction = minor % 100;
+  return fraction === 0 ? String(whole) : `${whole}.${String(fraction).padStart(2, "0")}`;
+}
+
 function applyBps(amount: number, bps: number): number {
   return Math.round((amount * bps) / 10_000);
 }

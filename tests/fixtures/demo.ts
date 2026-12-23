@@ -4,8 +4,14 @@ if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
 export const SPICE_ROUTE_ID = "a1000000-0000-4000-8000-000000000001";
 export const COASTAL_CURRY_ID = "b1000000-0000-4000-8000-000000000001";
+export const URBAN_KITCHEN_ID = "c1000000-0000-4000-8000-000000000001";
 
 export const DEMO_ACCOUNTS = {
+  urbanOwner: "owner@urbankitchen.example.com",
+  urbanManager: "manager@urbankitchen.example.com",
+  urbanCashier: "cashier@urbankitchen.example.com",
+  urbanWaiter: "waiter@urbankitchen.example.com",
+  urbanKitchen: "kitchen@urbankitchen.example.com",
   owner: "owner@spiceroute.example.com",
   manager: "manager@spiceroute.example.com",
   cashier: "cashier@spiceroute.example.com",

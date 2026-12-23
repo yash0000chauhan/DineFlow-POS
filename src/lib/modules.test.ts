@@ -19,11 +19,12 @@ describe("module registry", () => {
     }
   });
 
-  it("shows settings only to owners and managers", () => {
+  it("shows the menu to every role and settings only to owners and managers", () => {
     const keysFor = (role: (typeof ROLES)[number]) => navigationFor(role).map((m) => m.key);
-    expect(keysFor("owner")).toEqual(["dashboard", "settings"]);
-    expect(keysFor("manager")).toEqual(["dashboard", "settings"]);
-    expect(keysFor("cashier")).toEqual(["dashboard"]);
-    expect(keysFor("kitchen")).toEqual(["dashboard"]);
+    expect(keysFor("owner")).toEqual(["dashboard", "menu", "settings"]);
+    expect(keysFor("manager")).toEqual(["dashboard", "menu", "settings"]);
+    expect(keysFor("cashier")).toEqual(["dashboard", "menu"]);
+    expect(keysFor("waiter")).toEqual(["dashboard", "menu"]);
+    expect(keysFor("kitchen")).toEqual(["dashboard", "menu"]);
   });
 });

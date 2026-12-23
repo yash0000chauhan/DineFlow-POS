@@ -1,36 +1,79 @@
 import { expect, test } from "@playwright/test";
 
+import { dashboardMetricsSchema } from "@/features/dashboard/schemas";
+import { formatMoney } from "@/lib/money";
+
+import { URBAN_KITCHEN_ID } from "../fixtures/demo";
+import { signedInClient } from "../fixtures/supabase";
 import { authFile, mainNav } from "./helpers";
 
-test.describe("owner dashboard", () => {
-  test.use({ storageState: authFile("owner") });
+test.describe("owner dashboard (The Urban Kitchen)", () => {
+  test.use({ storageState: authFile("urbanOwner") });
 
-  test("shows real restaurant data", async ({ page }) => {
-    await page.goto("/dashboard");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Aarav");
-    await expect(page.getByText("Here is how Spice Route Bistro is set up.")).toBeVisible();
+  test("shows the database figures, charts and live lists", async ({ page }) => {
+    const db = await signedInClient("urbanOwner");
+    const { data } = await db.rpc("dashboard_metrics", {
+      p_restaurant_id: URBAN_KITCHEN_ID,
+      p_range: "30d",
+    });
+    await db.auth.signOut({ scope: "local" });
+    const metrics = dashboardMetricsSchema.parse(data);
 
-    const overview = page.getByRole("region", { name: "Overview" });
-    await expect(overview.getByText("40", { exact: true })).toBeVisible();
-    await expect(overview.getByText("39 available · 8 categories")).toBeVisible();
-    await expect(overview.getByText("13", { exact: true })).toBeVisible();
-    await expect(overview.getByText("62 seats across 3 areas")).toBeVisible();
+    await page.goto("/dashboard?range=30d");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Rahul");
+    await expect(page.getByText("The Urban Kitchen · Owner")).toBeVisible();
 
-    const team = page.getByTestId("team-list");
-    await expect(team.getByRole("listitem")).toHaveCount(5);
-    await expect(team).toContainText("Priya Sharma");
-    await expect(team).toContainText("manager@spiceroute.example.com");
+    await expect(page.getByTestId("kpi-revenue")).toContainText(
+      formatMoney(metrics.summary.revenue!),
+    );
+    await expect(page.getByTestId("kpi-orders")).toContainText(
+      String(metrics.summary.completed_orders),
+    );
+    await expect(page.getByTestId("kpi-aov")).toContainText(
+      formatMoney(metrics.summary.average_order_value!),
+    );
+    await expect(page.getByTestId("kpi-occupancy")).toContainText(
+      `${metrics.summary.tables_occupied} of ${metrics.summary.tables_total} tables occupied now`,
+    );
 
-    await expect(page.getByTestId("low-stock-list")).toContainText("Butter");
+    await expect(
+      page.getByRole("img", { name: "Revenue trend chart" }).locator("svg path").first(),
+    ).toBeVisible();
+    await expect(page.getByTestId("payment-methods")).toContainText("UPI");
+    await expect(page.getByTestId("top-items").getByRole("listitem")).toHaveCount(5);
+    await expect(page.getByTestId("top-items")).toContainText(metrics.top_items[0]!.name);
+    await expect(page.getByTestId("recent-orders").getByRole("listitem").first()).toBeVisible();
   });
 
-  test("navigation only lists finished modules", async ({ page }) => {
+  test("date range filter updates the period and survives a reload", async ({ page }) => {
+    await page.goto("/dashboard");
+    const range = page.getByRole("navigation", { name: "Date range" });
+    await expect(range.getByRole("link", { name: "Today" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+
+    await range.getByRole("link", { name: "Last 7 days" }).click();
+    await expect(page).toHaveURL(/range=7d/);
+    await expect(page.getByTestId("kpi-revenue")).toContainText("invoices last 7 days");
+    await page.reload();
+    await expect(range.getByRole("link", { name: "Last 7 days" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  test("quick action opens the new item form", async ({ page }) => {
+    await page.goto("/dashboard");
+    await page.getByTestId("quick-actions").getByRole("link", { name: "Add menu item" }).click();
+    await expect(page.getByRole("dialog", { name: "New menu item" })).toBeVisible();
+    await expect(page).toHaveURL(/\/menu$/);
+  });
+
+  test("navigation lists only finished modules", async ({ page }) => {
     await page.goto("/dashboard");
     const nav = await mainNav(page);
-    await expect(nav.getByRole("link")).toHaveText(["Dashboard", "Settings"]);
-    await nav.getByRole("link", { name: "Settings" }).click();
-    await expect(page).toHaveURL(/\/settings$/);
-    await expect(page.getByRole("heading", { name: "Restaurant settings" })).toBeVisible();
+    await expect(nav.getByRole("link")).toHaveText(["Dashboard", "Menu", "Settings"]);
   });
 
   test("signed-in users see the not-found page for unknown routes", async ({ page }) => {
@@ -42,5 +85,35 @@ test.describe("owner dashboard", () => {
   test("auth pages redirect signed-in users to the dashboard", async ({ page }) => {
     await page.goto("/login");
     await expect(page).toHaveURL(/\/dashboard$/);
+  });
+});
+
+test.describe("kitchen dashboard", () => {
+  test.use({ storageState: authFile("urbanKitchen") });
+
+  test("shows operations but no financial figures", async ({ page }) => {
+    await page.goto("/dashboard?range=7d");
+    await expect(page.getByTestId("kpi-orders")).toBeVisible();
+    await expect(page.getByTestId("kpi-revenue")).toHaveCount(0);
+    await expect(page.getByTestId("kpi-aov")).toHaveCount(0);
+    await expect(page.getByText("Orders trend")).toBeVisible();
+    await expect(
+      page.getByText("Payment details are visible to owners, managers and cashiers."),
+    ).toBeVisible();
+    await expect(page.locator("main")).not.toContainText("₹");
+  });
+});
+
+test.describe("restaurant without sales", () => {
+  test.use({ storageState: authFile("owner") });
+
+  test("shows meaningful empty states instead of fake numbers", async ({ page }) => {
+    await page.goto("/dashboard");
+    await expect(page.getByText("The Urban Kitchen")).toHaveCount(0);
+    await expect(page.getByTestId("kpi-revenue")).toContainText("₹0.00");
+    await expect(page.getByText("No completed orders today")).toBeVisible();
+    await expect(page.getByText("No payments recorded")).toBeVisible();
+    await expect(page.getByText("No items sold yet")).toBeVisible();
+    await expect(page.getByText("No orders yet")).toBeVisible();
   });
 });

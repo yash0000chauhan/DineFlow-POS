@@ -159,6 +159,80 @@ Final test run (after fixes): unit 56/56 · integration 16/16 · E2E 43 passed, 
 Performance: 10 `unindexed_foreign_keys` (all `created_by`-style references to `auth.users`,
 intentional) and 14 `unused_index` (expected with no order/billing traffic yet).
 
-## Phase 2 — Menu & Tables ⏳ next
+## Phase 2 — Premium Dashboard and Menu Management ✅ (2026-12-23)
+
+Target: `jkoccqlnzsbrbkpmmtug` only, via guarded scripts / explicit `--remote`. Nothing deleted
+except test artifacts the tests themselves created (two test image uploads, see below).
+
+### Delivered
+
+- **Dashboard** (`/dashboard`): personalised header, date filter (Today / Yesterday / Last 7 days /
+  Last 30 days, kept in the URL), KPIs (revenue, completed orders, average order value, table
+  occupancy), Recharts revenue/orders trend, payment-method donut, best sellers with photos, recent
+  orders, low stock, role-aware quick actions. All figures come from `dashboard_metrics`
+  (Postgres, `SECURITY INVOKER`, restaurant time zone). Finance figures are returned only to
+  owner/manager/cashier; kitchen and waiter see operations only. Empty states for no sales.
+- **Menu** (`/menu`): categories (create, edit, display order, archive/restore), items (create, edit,
+  price in paise, veg/non-veg marks, availability toggle, SKU, archive/restore), photo upload to
+  Supabase Storage with type sniffing and a placeholder fallback, server-side search, category and
+  status filters, grid/list views (all persisted in the URL), confirmation dialogs, toasts,
+  skeletons, empty states. Read-only for cashier/waiter/kitchen.
+- **Historical prices:** order lines and invoices store their own price snapshots; changing a menu
+  price never rewrites them (integration-tested). Price/availability changes are audited.
+- **Demo restaurant "The Urban Kitchen":** 6 categories, 38 items, each with an original
+  AI-generated food photo (`public/images/menu`, no third-party licensing), 16 tables, 8 customers,
+  10 inventory items, 5 staff accounts, and 30 days of generated transaction history (595 orders,
+  591 invoices, 639 payments incl. split payments) for the dashboard.
+
+### Database changes
+
+- `20261223180000_menu_management_and_dashboard.sql`: revoked direct EXECUTE on trigger-only
+  functions (Phase 1 low-severity finding); `menu_items.image_url` (checked to bundled paths or
+  this project's `menu-images` bucket) and `archived_at`; column-level update grants on menu
+  tables (rows can't move between restaurants); audit triggers on menu tables; `menu-images` public
+  bucket (2 MB, JPEG/PNG/WebP) with insert/delete policies scoped to owner/manager of the folder's
+  restaurant; `dashboard_metrics(restaurant_id, range)`.
+- `20261223190000_menu_images_select_policy.sql`: SELECT policy so owners/managers can delete
+  their images (see bug below).
+- Data: `supabase/seed/urban_kitchen_seed.sql` (idempotent) and a one-off correction
+  `supabase/seed/fixes/2026-12-23_renumber_urban_kitchen.sql` (updates only).
+
+### Verification (executed 2026-12-23)
+
+| Check                      | Result                                                                                                                                                                                                                                                                                                                                                         |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `db:push`                  | 2 migrations applied; local = remote (8/8)                                                                                                                                                                                                                                                                                                                     |
+| Seed                       | Urban Kitchen: 6 categories, 38 items, 38 with photo, 595 orders, 591 invoices, 639 payments; payments equal invoice totals for 591/591; re-run identical                                                                                                                                                                                                      |
+| `npm run check`            | typecheck, lint clean; 11 files, 99 unit tests passed                                                                                                                                                                                                                                                                                                          |
+| `npm run build`            | pass (`/dashboard`, `/menu` dynamic)                                                                                                                                                                                                                                                                                                                           |
+| `npm run test:integration` | 3 files, 35 tests passed (dashboard figures recomputed from raw rows for 30d/7d/today, finance hidden from kitchen, cross-tenant 42501, invalid range 22023, price change leaves history intact and is audited, direct-API mutations denied for cashier/waiter/kitchen and other restaurants, column/URL guards, storage upload/delete permissions)            |
+| `npm run test:e2e`         | 71 passed, 3 skipped by design (data-creating tests run on desktop only); includes menu CRUD, price change, availability, photo upload, archive, search/filter persistence after reload, read-only waiter view, image fallback, dashboard values equal to DB, date filter, kitchen finance hiding, empty states, no horizontal overflow on desktop and Pixel 7 |
+| Visual review              | Dashboard, menu grid/list and item dialog at 1440, 1024 and 390 px; no console errors                                                                                                                                                                                                                                                                          |
+| Post-test data             | Paneer Tikka price back to ₹329; Spice Route footer intact; no test images left in the Urban Kitchen folder                                                                                                                                                                                                                                                    |
+| `db:advisors`              | Only the known intentional findings plus `auth_leaked_password_protection`                                                                                                                                                                                                                                                                                     |
+
+### Bugs found and fixed during verification
+
+- **Image deletes silently did nothing** (no SELECT policy on storage objects); integration test
+  cleanup left 2 files. Added the scoped SELECT policy, removed the 2 test files, and made the
+  test fail if cleanup doesn't remove every upload. Also affects managers deleting photos in prod.
+- **Demo order and invoice numbers were not chronological** (GST requires sequential invoicing).
+  Seed now visits times in order; existing demo rows renumbered by a recorded update-only script.
+- **Dashboard layout at 1024 px** (best sellers and recent orders cramped) and **payment legend
+  clipped at 1440 px**: grid now 2 columns on tablet, legend below the chart.
+- **Menu "All" view ordered by item position only**, mixing categories; now ordered by category.
+- Two test-only races (category chip navigation, sheet left open) fixed with explicit waits.
+
+### Known limitations
+
+- Demo transaction history is generated relative to the seed date; on later days "Today" shows the
+  empty state until real orders are taken (Phase 3).
+- The four "live" demo orders stay open until POS/billing exists (Phase 3–4).
+- Uploaded photos that are replaced are not deleted automatically (orphans in the bucket);
+  the E2E suite uploads one photo per run into the QA restaurant's folder.
+- Menu E2E data accumulates (archived) in the dedicated QA restaurant only.
+- `auth_leaked_password_protection` still requires enabling in the Supabase dashboard.
+
+## Phase 3 — POS, Tables, Orders & Kitchen ⏳ next
 
 See `docs/IMPLEMENTATION_PLAN.md`.

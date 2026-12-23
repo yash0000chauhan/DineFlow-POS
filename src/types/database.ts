@@ -335,10 +335,12 @@ export type Database = {
       };
       menu_items: {
         Row: {
+          archived_at: string | null;
           category_id: string;
           created_at: string;
           description: string | null;
           id: string;
+          image_url: string | null;
           is_available: boolean;
           is_veg: boolean;
           name: string;
@@ -350,10 +352,12 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          archived_at?: string | null;
           category_id: string;
           created_at?: string;
           description?: string | null;
           id?: string;
+          image_url?: string | null;
           is_available?: boolean;
           is_veg?: boolean;
           name: string;
@@ -364,10 +368,12 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          archived_at?: string | null;
           category_id?: string;
           created_at?: string;
           description?: string | null;
           id?: string;
+          image_url?: string | null;
           is_available?: boolean;
           is_veg?: boolean;
           name?: string;
@@ -842,6 +848,10 @@ export type Database = {
           p_tax_rate_bps?: number;
         };
         Returns: string;
+      };
+      dashboard_metrics: {
+        Args: { p_range?: string; p_restaurant_id: string };
+        Returns: Json;
       };
     };
     Enums: {

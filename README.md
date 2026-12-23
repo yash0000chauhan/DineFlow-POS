@@ -3,8 +3,9 @@
 Restaurant billing and management software: point of sale, table management, kitchen display,
 billing with payment recording, invoices, menu management, reports and settings.
 
-> **Status:** Phase 1 (data, auth, onboarding, roles, app shell, settings) complete. Feature
-> modules are delivered phase by phase — see [`docs/PROGRESS.md`](docs/PROGRESS.md).
+> **Status:** Phase 2 complete — authentication, onboarding, roles, settings, analytics dashboard
+> and menu management. POS, tables, kitchen and billing follow — see
+> [`docs/PROGRESS.md`](docs/PROGRESS.md).
 
 ## Tech stack
 
@@ -33,8 +34,15 @@ backend is not configured.
 All demo accounts use the password stored in `DEMO_PASSWORD` in `.env.local` (set when seeding;
 it is never committed).
 
+**The Urban Kitchen** is the primary demo restaurant (full menu with photos and 30 days of sales).
+
 | Email                                | Role                                                     | Restaurant                          |
 | ------------------------------------ | -------------------------------------------------------- | ----------------------------------- |
+| `owner@urbankitchen.example.com`     | Owner                                                    | The Urban Kitchen                   |
+| `manager@urbankitchen.example.com`   | Manager                                                  | The Urban Kitchen                   |
+| `cashier@urbankitchen.example.com`   | Cashier                                                  | The Urban Kitchen                   |
+| `waiter@urbankitchen.example.com`    | Waiter                                                   | The Urban Kitchen                   |
+| `kitchen@urbankitchen.example.com`   | Kitchen                                                  | The Urban Kitchen                   |
 | `owner@spiceroute.example.com`       | Owner                                                    | Spice Route Bistro                  |
 | `manager@spiceroute.example.com`     | Manager                                                  | Spice Route Bistro                  |
 | `cashier@spiceroute.example.com`     | Cashier                                                  | Spice Route Bistro                  |

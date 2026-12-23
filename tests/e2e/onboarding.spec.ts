@@ -25,7 +25,7 @@ test("a new account sets up its restaurant", async ({ page }) => {
     });
     await page.goto("/onboarding");
     await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByText("Here is how QA Onboarding Kitchen is set up.")).toBeVisible();
+    await expect(page.getByText("QA Onboarding Kitchen · Owner")).toBeVisible();
     return;
   }
 
@@ -39,6 +39,5 @@ test("a new account sets up its restaurant", async ({ page }) => {
   await page.getByRole("button", { name: "Create restaurant" }).click();
 
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByText("Here is how QA Onboarding Kitchen is set up.")).toBeVisible();
-  await expect(page.getByTestId("team-list")).toContainText("Owner");
+  await expect(page.getByText("QA Onboarding Kitchen · Owner")).toBeVisible();
 });

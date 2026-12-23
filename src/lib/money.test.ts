@@ -1,6 +1,47 @@
 import { describe, expect, it } from "vitest";
 
-import { calculateBill, formatMoney, fromMinor, toMinor } from "@/lib/money";
+import {
+  calculateBill,
+  formatMoney,
+  formatMoneyCompact,
+  fromMinor,
+  minorToInput,
+  parseMajorToMinor,
+  toMinor,
+} from "@/lib/money";
+
+describe("parseMajorToMinor", () => {
+  it.each([
+    ["249", 24900],
+    ["249.5", 24950],
+    ["249.50", 24950],
+    ["0.1", 10],
+    ["0.29", 29],
+    [" 45 ", 4500],
+    ["1000000", 100000000],
+  ])("parses %s to %d paise", (input, expected) => {
+    expect(parseMajorToMinor(input)).toBe(expected);
+  });
+
+  it.each(["", "abc", "-5", "1.234", "1,000", "1e3", "12345678", ".5"])("rejects %s", (input) => {
+    expect(parseMajorToMinor(input)).toBeNull();
+  });
+
+  it("round-trips through minorToInput", () => {
+    for (const minor of [0, 10, 4500, 24950, 24900, 100000000]) {
+      expect(parseMajorToMinor(minorToInput(minor))).toBe(minor);
+    }
+    expect(minorToInput(24950)).toBe("249.50");
+    expect(minorToInput(24900)).toBe("249");
+  });
+});
+
+describe("formatMoneyCompact", () => {
+  it("uses Indian compact notation", () => {
+    expect(formatMoneyCompact(12_000_000)).toBe("₹1.2L");
+    expect(formatMoneyCompact(4_500_000)).toBe("₹45K");
+  });
+});
 
 describe("minor unit conversion", () => {
   it("converts rupees to paise without float drift", () => {

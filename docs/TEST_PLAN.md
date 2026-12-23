@@ -14,19 +14,20 @@ Tests that change shared data restore it in `finally` blocks and run on one proj
 
 ## Critical workflows (E2E)
 
-| ID     | Workflow                                                                                        | Phase | Status  |
-| ------ | ----------------------------------------------------------------------------------------------- | ----- | ------- |
-| E2E-00 | Root redirect, protected routes keep `next`, 404 for signed-in users, health + security headers | 0–1   | Passing |
-| E2E-01 | Sign in (wrong password, validation, `next` redirect), sign out                                 | 1     | Passing |
-| E2E-02 | Sign-up validation without creating accounts; onboarding creates a restaurant                   | 1     | Passing |
-| E2E-03 | Settings: validation, save, persistence across reload                                           | 1     | Passing |
-| E2E-04 | Roles: kitchen/cashier denied settings, manager allowed, role-filtered navigation               | 1     | Passing |
-| E2E-05 | Tenant isolation in the UI (second restaurant sees only its data)                               | 1     | Passing |
-| E2E-06 | Menu category + item CRUD, availability toggle                                                  | 2     | Planned |
-| E2E-07 | Table CRUD and status change                                                                    | 2     | Planned |
-| E2E-08 | POS order → kitchen display → ready → served                                                    | 3     | Planned |
-| E2E-09 | Issue invoice with discount, split payment, PDF download                                        | 4     | Planned |
-| E2E-10 | Dashboard and reports reflect the settled order                                                 | 5     | Planned |
+| ID      | Workflow                                                                                                                    | Phase | Status  |
+| ------- | --------------------------------------------------------------------------------------------------------------------------- | ----- | ------- |
+| E2E-00  | Root redirect, protected routes keep `next`, 404 for signed-in users, health + security headers                             | 0–1   | Passing |
+| E2E-01  | Sign in (wrong password, validation, `next` redirect), sign out                                                             | 1     | Passing |
+| E2E-02  | Sign-up validation without creating accounts; onboarding creates a restaurant                                               | 1     | Passing |
+| E2E-03  | Settings: validation, save, persistence across reload                                                                       | 1     | Passing |
+| E2E-04  | Roles: kitchen/cashier denied settings, manager allowed, role-filtered navigation                                           | 1     | Passing |
+| E2E-05  | Tenant isolation in the UI (second restaurant sees only its data)                                                           | 1     | Passing |
+| E2E-06  | Menu category + item CRUD, price change, availability, photo upload, archive, search/filters                                | 2     | Passing |
+| E2E-06b | Dashboard: values equal DB, date filter persistence, finance hidden from kitchen, empty states, no overflow at 1440/Pixel 7 | 2     | Passing |
+| E2E-07  | Table CRUD and status change                                                                                                | 3     | Planned |
+| E2E-08  | POS order → kitchen display → ready → served                                                                                | 3     | Planned |
+| E2E-09  | Issue invoice with discount, split payment, PDF download                                                                    | 4     | Planned |
+| E2E-10  | Dashboard and reports reflect the settled order                                                                             | 5     | Planned |
 
 Sign-up never submits to Supabase in automated tests: confirmation emails to fake addresses would
 bounce and can get the project's email sending restricted.

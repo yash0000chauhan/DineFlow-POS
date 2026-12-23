@@ -8,7 +8,7 @@ test.describe("kitchen role", () => {
   test("cannot see or open settings", async ({ page }) => {
     await page.goto("/dashboard");
     const nav = await mainNav(page);
-    await expect(nav.getByRole("link")).toHaveText(["Dashboard"]);
+    await expect(nav.getByRole("link")).toHaveText(["Dashboard", "Menu"]);
     await page.keyboard.press("Escape");
 
     await page.goto("/settings");
@@ -19,11 +19,13 @@ test.describe("kitchen role", () => {
     await expect(page.getByRole("button", { name: "Save settings" })).toHaveCount(0);
   });
 
-  test("sees inventory alerts but not staff emails", async ({ page }) => {
+  test("sees inventory alerts but no management shortcuts", async ({ page }) => {
     await page.goto("/dashboard");
     await expect(page.getByTestId("low-stock-list")).toBeVisible();
-    await expect(page.getByTestId("team-list")).not.toContainText("@spiceroute.example.com");
-    await expect(page.getByRole("link", { name: "Restaurant settings" })).toHaveCount(0);
+    const quickActions = page.getByTestId("quick-actions");
+    await expect(quickActions.getByRole("link", { name: "View menu" })).toBeVisible();
+    await expect(quickActions.getByRole("link", { name: "Settings" })).toHaveCount(0);
+    await expect(quickActions.getByRole("link", { name: "Add menu item" })).toHaveCount(0);
   });
 });
 

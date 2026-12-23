@@ -3,19 +3,21 @@
 Supabase Postgres 17, project `dineflow-pos` (`jkoccqlnzsbrbkpmmtug`). Migrations in
 `supabase/migrations/` are the source of truth; types are generated into `src/types/database.ts`.
 
-**Status:** all tables, RLS policies, helpers and onboarding functions are migrated (Phase 1).
+**Status:** all tables, RLS, helpers, onboarding (Phase 1), menu images, archiving and dashboard analytics (Phase 2) are migrated.
 Order, kitchen, billing and inventory workflow functions are added in their phases (3, 4, 6).
 
 ## Migrations
 
-| File                                          | Contents                                                                                                                     |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `20261223160000_core_tenancy.sql`             | `private` schema, enums, `restaurants`, `profiles`, `restaurant_members`, `restaurant_invitations`, `counters`, auth helpers |
-| `20261223160100_business_tables.sql`          | menu, floor, customers, orders, order items, invoices, payments, inventory, stock movements, audit log                       |
-| `20261223160200_functions_and_audit.sql`      | new-user profile trigger, audit trigger, `create_restaurant`, `accept_pending_invitations`                                   |
-| `20261223160300_rls_policies.sql`             | privileges (anon revoked, column-level update grants), RLS on every table, policies                                          |
-| `20261223160400_foreign_key_indexes.sql`      | indexes covering composite tenant foreign keys                                                                               |
-| `20261223160500_profile_email_and_roster.sql` | read-only `profiles.email` synced from `auth.users`, members → profiles FK                                                   |
+| File                                               | Contents                                                                                                                                                            |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `20261223160000_core_tenancy.sql`                  | `private` schema, enums, `restaurants`, `profiles`, `restaurant_members`, `restaurant_invitations`, `counters`, auth helpers                                        |
+| `20261223160100_business_tables.sql`               | menu, floor, customers, orders, order items, invoices, payments, inventory, stock movements, audit log                                                              |
+| `20261223160200_functions_and_audit.sql`           | new-user profile trigger, audit trigger, `create_restaurant`, `accept_pending_invitations`                                                                          |
+| `20261223160300_rls_policies.sql`                  | privileges (anon revoked, column-level update grants), RLS on every table, policies                                                                                 |
+| `20261223160400_foreign_key_indexes.sql`           | indexes covering composite tenant foreign keys                                                                                                                      |
+| `20261223160500_profile_email_and_roster.sql`      | read-only `profiles.email` synced from `auth.users`, members → profiles FK                                                                                          |
+| `20261223180000_menu_management_and_dashboard.sql` | trigger-function EXECUTE revoked; `menu_items.image_url`/`archived_at`; menu column grants and audit triggers; `menu-images` bucket + policies; `dashboard_metrics` |
+| `20261223190000_menu_images_select_policy.sql`     | SELECT policy on menu images (required for deletes)                                                                                                                 |
 
 Apply with `npm run db:push -- --yes` (guarded: refuses unless the CLI link matches `SUPABASE_PROJECT_REF`).
 
@@ -88,14 +90,23 @@ Apply with `npm run db:push -- --yes` (guarded: refuses unless the CLI link matc
 
 `anon` has no table privileges at all. RLS policies mirror `src/lib/auth/permissions.ts`.
 
+Menu tables only grant `update` on content columns, so `restaurant_id` and ids can never change.
+`menu_items.image_url` must be a bundled `/images/menu/*.jpg` path or a `menu-images` bucket URL.
+
+**Storage (`menu-images`, public read via URL, 2 MB, JPEG/PNG/WebP):** objects live under
+`<restaurant_id>/<uuid>.<ext>`. Insert, select and delete are allowed only to owners and managers of
+the restaurant named by the folder (`private.storage_restaurant_id(name)`); the Server Action
+also sniffs file bytes before uploading.
+
 ## Functions (RPC)
 
-| Function                                                                     | Status  | Purpose                                                                                       |
-| ---------------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------- |
-| `create_restaurant(name, phone, address, gstin, tax_rate_bps, currency)`     | Done    | Atomically creates restaurant, owner membership and counters; max 10 owned restaurants        |
-| `accept_pending_invitations()`                                               | Done    | Links the caller (verified email only) to restaurants that invited them; called after sign-in |
-| `place_order` / `add_order_items` / `send_to_kitchen` / `set_kitchen_status` | Phase 3 | Order and kitchen workflow                                                                    |
-| `issue_invoice` / `record_payment` / `void_invoice`                          | Phase 4 | Billing, server-computed totals mirroring `src/lib/money.ts`                                  |
+| Function                                                                     | Status  | Purpose                                                                                                                                                                                                                                                                               |
+| ---------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `create_restaurant(name, phone, address, gstin, tax_rate_bps, currency)`     | Done    | Atomically creates restaurant, owner membership and counters; max 10 owned restaurants                                                                                                                                                                                                |
+| `dashboard_metrics(restaurant_id, range)`                                    | Done    | `SECURITY INVOKER` analytics in the restaurant time zone (`today`, `yesterday`, `7d`, `30d`): revenue, invoices, AOV, completed/open orders, occupancy, trend, top items, payment methods, recent orders. Finance fields are null unless owner/manager/cashier; non-members get 42501 |
+| `accept_pending_invitations()`                                               | Done    | Links the caller (verified email only) to restaurants that invited them; called after sign-in                                                                                                                                                                                         |
+| `place_order` / `add_order_items` / `send_to_kitchen` / `set_kitchen_status` | Phase 3 | Order and kitchen workflow                                                                                                                                                                                                                                                            |
+| `issue_invoice` / `record_payment` / `void_invoice`                          | Phase 4 | Billing, server-computed totals mirroring `src/lib/money.ts`                                                                                                                                                                                                                          |
 
 ## Triggers
 
@@ -108,8 +119,10 @@ Apply with `npm run db:push -- --yes` (guarded: refuses unless the CLI link matc
 
 ## Demo data
 
-`npm run db:seed` runs `supabase/seed/demo_seed.sql` (idempotent: fixed ids, `ON CONFLICT`, never
-deletes). It creates Spice Route Bistro (8 categories, 40 items, 13 tables, 5 customers, 11 inventory
+`npm run db:seed` runs `supabase/seed/demo_seed.sql` and `supabase/seed/urban_kitchen_seed.sql`
+(idempotent: fixed ids, `ON CONFLICT`, never deletes). **The Urban Kitchen** is the primary demo:
+6 categories, 38 items with photos, 16 tables, 5 staff accounts and 30 days of transaction history
+generated once (chronological order and invoice numbers, totals following `src/lib/money.ts`). It creates Spice Route Bistro (8 categories, 40 items, 13 tables, 5 customers, 11 inventory
 items, 5 staff accounts), Coastal Curry House as a second tenant, and a QA account with no restaurant
 for the onboarding test. Demo passwords come from `DEMO_PASSWORD` in `.env.local` (never committed).
 

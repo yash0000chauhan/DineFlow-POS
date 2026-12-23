@@ -83,7 +83,16 @@ export const MODULES: readonly AppModule[] = [
   planned("kitchen", "Kitchen Display", "/kitchen", ChefHat, "P0", "kitchen:view"),
   planned("billing", "Billing & Payments", "/billing", CreditCard, "P0", "billing:manage"),
   planned("invoices", "Invoices", "/invoices", ReceiptText, "P0", "invoices:view"),
-  planned("menu", "Menu", "/menu", BookOpen, "P0", "menu:view"),
+  {
+    key: "menu",
+    name: "Menu",
+    href: "/menu",
+    icon: BookOpen,
+    priority: "P0",
+    status: "done",
+    permission: "menu:view",
+    showInNav: true,
+  },
   planned("reports", "Reports", "/reports", BarChart3, "P0", "reports:view"),
   {
     key: "settings",
