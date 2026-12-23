@@ -6,13 +6,13 @@ import { Logo } from "@/components/shared/logo";
 const HIGHLIGHTS = [
   {
     icon: ChefHat,
-    title: "Floor to kitchen, instantly",
-    body: "Orders reach the kitchen display the moment they are sent.",
+    title: "Floor to kitchen",
+    body: "Orders sent from the POS appear on the kitchen display within seconds.",
   },
   {
     icon: ReceiptText,
-    title: "Accurate GST billing",
-    body: "Server-computed totals, split payments and sequential invoices.",
+    title: "Accurate billing",
+    body: "Server-computed totals with discounts, tax, split payments and sequential invoices.",
   },
   {
     icon: ShieldCheck,

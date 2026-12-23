@@ -266,7 +266,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                       ) : null}
                       <div className="flex justify-between">
                         <dt className="text-muted-foreground">
-                          GST ({restaurant.tax_rate_bps / 100}%)
+                          Tax ({restaurant.tax_rate_bps / 100}%)
                         </dt>
                         <dd className="tabular-nums">
                           {formatMoney(totals.tax, restaurant.currency)}

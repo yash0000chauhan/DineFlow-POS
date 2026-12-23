@@ -33,6 +33,23 @@ export default defineConfig({
       use: { ...devices["Pixel 7"] },
       dependencies: ["setup"],
     },
+    // Opt-in smoke tests in other engines: E2E_CROSS_BROWSER=1 npx playwright test --project=firefox --project=webkit
+    ...(process.env.E2E_CROSS_BROWSER
+      ? [
+          {
+            name: "firefox",
+            testMatch: /cross-browser\.spec\.ts/,
+            use: { ...devices["Desktop Firefox"], viewport: { width: 1280, height: 800 } },
+            dependencies: ["setup"],
+          },
+          {
+            name: "webkit",
+            testMatch: /cross-browser\.spec\.ts/,
+            use: { ...devices["Desktop Safari"], viewport: { width: 1280, height: 800 } },
+            dependencies: ["setup"],
+          },
+        ]
+      : []),
   ],
   webServer: process.env.E2E_BASE_URL
     ? undefined

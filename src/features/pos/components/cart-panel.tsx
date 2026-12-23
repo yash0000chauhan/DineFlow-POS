@@ -313,7 +313,7 @@ export function CartPanel({
             />
           ) : null}
           <TotalRow
-            label={`GST (${rates.taxRateBps / 100}%)`}
+            label={`Tax (${rates.taxRateBps / 100}%)`}
             value={formatMoney(totals.tax, currency)}
           />
           <div className="flex items-center justify-between border-t pt-2 text-base font-semibold">

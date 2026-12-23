@@ -107,7 +107,7 @@ export default async function DashboardPage({
             }
             detail={
               summary.average_order_value !== null
-                ? "Per invoice, incl. GST"
+                ? "Per invoice, incl. tax"
                 : "No invoices in this period"
             }
             icon={ReceiptText}

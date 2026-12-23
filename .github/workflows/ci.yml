@@ -17,6 +17,7 @@ jobs:
       NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
       DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
+      DEMO_PRIVATE_PASSWORD: ${{ secrets.DEMO_PRIVATE_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
