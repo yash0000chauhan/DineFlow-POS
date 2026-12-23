@@ -12,6 +12,7 @@ import { SelectField } from "@/components/shared/select-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { applyServerFieldErrors } from "@/lib/forms";
 
 import { updateRestaurantSettings } from "../actions";
@@ -45,6 +46,7 @@ export function SettingsForm({ restaurant }: { restaurant: RestaurantSettings })
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [formError, setFormError] = useState<string | null>(null);
+  const hydrated = useHydrated();
   const defaults = toFormValues(restaurant);
   const form = useForm<SettingsFormValues, unknown, SettingsValues>({
     resolver: zodResolver(settingsSchema),
@@ -74,127 +76,131 @@ export function SettingsForm({ restaurant }: { restaurant: RestaurantSettings })
   });
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-6">
-      {formError ? (
-        <Alert variant="destructive">
-          <AlertDescription>{formError}</AlertDescription>
-        </Alert>
-      ) : null}
+    // Text typed into prefilled fields before hydration gets merged with the server value, so
+    // the form stays disabled until React has taken over the inputs.
+    <form onSubmit={onSubmit} noValidate data-hydrated={hydrated}>
+      <fieldset disabled={!hydrated} className="m-0 min-w-0 space-y-6 border-0 p-0">
+        {formError ? (
+          <Alert variant="destructive">
+            <AlertDescription>{formError}</AlertDescription>
+          </Alert>
+        ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Restaurant profile</CardTitle>
-          <CardDescription>Shown on invoices and receipts.</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-5 sm:grid-cols-2">
-          <TextField label="Display name" error={errors.name?.message} {...field("name")} />
-          <TextField
-            label="Legal name"
-            placeholder="Registered business name"
-            error={errors.legalName?.message}
-            {...field("legalName")}
-          />
-          <TextField
-            label="GSTIN"
-            className="uppercase"
-            placeholder="29ABCDE1234F1Z5"
-            error={errors.gstin?.message}
-            {...field("gstin")}
-          />
-          <TextField label="Phone" type="tel" error={errors.phone?.message} {...field("phone")} />
-          <TextField
-            label="Contact email"
-            type="email"
-            error={errors.email?.message}
-            {...field("email")}
-          />
-          <div className="sm:col-span-2">
-            <TextAreaField
-              label="Address"
-              rows={2}
-              error={errors.address?.message}
-              {...field("address")}
+        <Card>
+          <CardHeader>
+            <CardTitle>Restaurant profile</CardTitle>
+            <CardDescription>Shown on invoices and receipts.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-5 sm:grid-cols-2">
+            <TextField label="Display name" error={errors.name?.message} {...field("name")} />
+            <TextField
+              label="Legal name"
+              placeholder="Registered business name"
+              error={errors.legalName?.message}
+              {...field("legalName")}
             />
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Billing</CardTitle>
-          <CardDescription>
-            Applied to new bills. Existing invoices keep the rates they were issued with.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-5 sm:grid-cols-2">
-          <TextField
-            label="GST rate (%)"
-            type="number"
-            inputMode="decimal"
-            step="0.01"
-            min="0"
-            max="100"
-            error={errors.taxRatePercent?.message}
-            {...field("taxRatePercent")}
-          />
-          <TextField
-            label="Service charge (%)"
-            type="number"
-            inputMode="decimal"
-            step="0.01"
-            min="0"
-            max="100"
-            description="Set to 0 to disable."
-            error={errors.serviceChargePercent?.message}
-            {...field("serviceChargePercent")}
-          />
-          <SelectField
-            control={form.control}
-            name="currency"
-            label="Currency"
-            options={CURRENCY_OPTIONS}
-          />
-          <SelectField
-            control={form.control}
-            name="timezone"
-            label="Time zone"
-            options={TIMEZONE_OPTIONS}
-          />
-          <TextField
-            label="Invoice prefix"
-            className="uppercase"
-            description="Invoices are numbered like PREFIX-000123."
-            error={errors.invoicePrefix?.message}
-            {...field("invoicePrefix")}
-          />
-          <div className="sm:col-span-2">
-            <TextAreaField
-              label="Receipt footer"
-              rows={2}
-              placeholder="Thank you for dining with us!"
-              error={errors.receiptFooter?.message}
-              {...field("receiptFooter")}
+            <TextField
+              label="GSTIN"
+              className="uppercase"
+              placeholder="29ABCDE1234F1Z5"
+              error={errors.gstin?.message}
+              {...field("gstin")}
             />
-          </div>
-        </CardContent>
-      </Card>
+            <TextField label="Phone" type="tel" error={errors.phone?.message} {...field("phone")} />
+            <TextField
+              label="Contact email"
+              type="email"
+              error={errors.email?.message}
+              {...field("email")}
+            />
+            <div className="sm:col-span-2">
+              <TextAreaField
+                label="Address"
+                rows={2}
+                error={errors.address?.message}
+                {...field("address")}
+              />
+            </div>
+          </CardContent>
+        </Card>
 
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button
-          type="button"
-          variant="outline"
-          size="lg"
-          className="h-10"
-          disabled={!isDirty || pending}
-          onClick={() => form.reset()}
-        >
-          Discard changes
-        </Button>
-        <Button type="submit" size="lg" className="h-10" disabled={!isDirty || pending}>
-          {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-          {pending ? "Saving…" : "Save settings"}
-        </Button>
-      </div>
+        <Card>
+          <CardHeader>
+            <CardTitle>Billing</CardTitle>
+            <CardDescription>
+              Applied to new bills. Existing invoices keep the rates they were issued with.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-5 sm:grid-cols-2">
+            <TextField
+              label="GST rate (%)"
+              type="number"
+              inputMode="decimal"
+              step="0.01"
+              min="0"
+              max="100"
+              error={errors.taxRatePercent?.message}
+              {...field("taxRatePercent")}
+            />
+            <TextField
+              label="Service charge (%)"
+              type="number"
+              inputMode="decimal"
+              step="0.01"
+              min="0"
+              max="100"
+              description="Set to 0 to disable."
+              error={errors.serviceChargePercent?.message}
+              {...field("serviceChargePercent")}
+            />
+            <SelectField
+              control={form.control}
+              name="currency"
+              label="Currency"
+              options={CURRENCY_OPTIONS}
+            />
+            <SelectField
+              control={form.control}
+              name="timezone"
+              label="Time zone"
+              options={TIMEZONE_OPTIONS}
+            />
+            <TextField
+              label="Invoice prefix"
+              className="uppercase"
+              description="Invoices are numbered like PREFIX-000123."
+              error={errors.invoicePrefix?.message}
+              {...field("invoicePrefix")}
+            />
+            <div className="sm:col-span-2">
+              <TextAreaField
+                label="Receipt footer"
+                rows={2}
+                placeholder="Thank you for dining with us!"
+                error={errors.receiptFooter?.message}
+                {...field("receiptFooter")}
+              />
+            </div>
+          </CardContent>
+        </Card>
+
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            className="h-10"
+            disabled={!isDirty || pending}
+            onClick={() => form.reset()}
+          >
+            Discard changes
+          </Button>
+          <Button type="submit" size="lg" className="h-10" disabled={!isDirty || pending}>
+            {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
+            {pending ? "Saving…" : "Save settings"}
+          </Button>
+        </div>
+      </fieldset>
     </form>
   );
 }

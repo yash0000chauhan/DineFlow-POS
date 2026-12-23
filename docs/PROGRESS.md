@@ -101,6 +101,64 @@ No data was reset or deleted.
 - Before deploying, add the production URL to Supabase Auth site URL / redirect URLs.
 - GitHub Actions and Vercel are not yet set up (no remote repository).
 
+## Phase 1 completion audit ✅ (2026-12-23, 22:45 IST)
+
+Scope: project `jkoccqlnzsbrbkpmmtug` only, via guarded CLI scripts and explicit
+`--remote=jkoccqlnzsbrbkpmmtug` read-only queries. The Supabase MCP plugin is not used.
+
+| Area                 | Evidence                                                                                                                   | Result                                  |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| Connectivity         | CLI target `dineflow-pos (jkoccqlnzsbrbkpmmtug)`; `/api/health` 200 `reachable`                                            | Pass                                    |
+| Migrations           | `db:migrations`: 6/6 local = remote (`20261223160000` … `20261223160500`)                                                  | Pass                                    |
+| Tables               | 16 public tables present                                                                                                   | Pass                                    |
+| RLS                  | Enabled on 16/16; 36 policies; `anon` select false on all; `private` schema not usable by `anon`                           | Pass                                    |
+| Functions / triggers | 9 functions (`SECURITY DEFINER`, `search_path=""`); 15 triggers incl. `on_auth_user_created`, audit triggers               | Pass                                    |
+| Isolation            | 16/16 integration tests; UI isolation E2E (Coastal Curry House)                                                            | Pass                                    |
+| Authentication       | 7/7 demo accounts sign in via supabase-js, each sees exactly 1 restaurant; login/logout/redirect E2E                       | Pass                                    |
+| Sign-up              | Client and server validation E2E (no real submissions, to protect email reputation)                                        | Pass (confirmation email not exercised) |
+| Onboarding           | Restaurant created through the UI for the QA account (owner membership + 3 counters in DB); later runs verify the redirect | Pass                                    |
+| Roles                | Permission matrix unit tests; RLS role tests; kitchen/cashier denied, manager allowed E2E                                  | Pass                                    |
+| Settings             | Validate, save, persist, DB check, restore via API; repeated 5× in a row                                                   | Pass                                    |
+| Responsive shell     | E2E on 1440px and Pixel 7; screenshots at desktop, tablet, mobile; mobile sheet nav                                        | Pass                                    |
+| Seed data            | Spice Route 8 cats / 40 items / 13 tables / 5 customers / 11 inventory / 5 staff; Coastal 2 / 5 / 3; idempotent            | Pass                                    |
+
+Final test run (after fixes): unit 56/56 · integration 16/16 · E2E 43 passed, 2 skipped by design
+(data-changing tests run on desktop only) · typecheck, lint, Prettier, build clean.
+
+### Critical issue found and fixed during the audit
+
+- **Settings data corruption via pre-hydration input.** The audit screenshot showed the receipt
+  footer as `…applicable GST.Thank you! E2E check 1798045626878`. The audit log showed the E2E
+  cleanup had typed into the server-rendered textarea before React hydrated; hydration merged the
+  typed text with the existing value and the merged value was saved. A real user typing early on a
+  slow device could hit the same race.
+  - App: the settings form now renders inside a `fieldset` disabled until hydration
+    (`useHydrated`, exposed as `data-hydrated` on the form).
+  - Test: original value is read and restored through the database API as the owner (never via
+    the UI), waits for the hydrated form, and asserts the saved value in the database.
+  - Data: footer restored through the owner account (audited). Settings test then passed 5/5 in a
+    row and the stored value stayed intact.
+  - Follow-up visual fix: card spacing inside the new fieldset.
+
+### Low-severity findings (not fixed in this audit)
+
+- Trigger-only functions in `private` (`set_updated_at`, `audit_change`, `handle_new_user`,
+  `sync_user_email`) retain the default PUBLIC execute grant. Not exploitable (`anon` has no usage
+  on `private`; trigger functions cannot be invoked directly). A revoke migration was prepared but
+  not applied because schema changes were out of scope for the audit; apply at the start of Phase 2.
+
+### Security advisors (`db advisors --type security --level info`)
+
+| Level | Finding                                                                             | Disposition                                      |
+| ----- | ----------------------------------------------------------------------------------- | ------------------------------------------------ |
+| WARN  | `authenticated_security_definer_function_executable` — `create_restaurant`          | Intentional: onboarding RPC, checks `auth.uid()` |
+| WARN  | `authenticated_security_definer_function_executable` — `accept_pending_invitations` | Intentional: links verified email only           |
+| WARN  | `auth_leaked_password_protection`                                                   | Dashboard setting; needs owner action            |
+| INFO  | `rls_enabled_no_policy` — `counters`                                                | Intentional: functions only                      |
+
+Performance: 10 `unindexed_foreign_keys` (all `created_by`-style references to `auth.users`,
+intentional) and 14 `unused_index` (expected with no order/billing traffic yet).
+
 ## Phase 2 — Menu & Tables ⏳ next
 
 See `docs/IMPLEMENTATION_PLAN.md`.
