@@ -211,6 +211,7 @@ export type Database = {
       };
       invoices: {
         Row: {
+          client_request_id: string | null;
           discount: number;
           id: string;
           invoice_number: string;
@@ -233,6 +234,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          client_request_id?: string | null;
           discount?: number;
           id?: string;
           invoice_number: string;
@@ -254,6 +256,7 @@ export type Database = {
           voided_by?: string | null;
         };
         Update: {
+          client_request_id?: string | null;
           discount?: number;
           id?: string;
           invoice_number?: string;
@@ -897,6 +900,24 @@ export type Database = {
         Returns: Json;
       };
       send_order_to_kitchen: { Args: { p_order_id: string }; Returns: Json };
+      set_ticket_status: {
+        Args: {
+          p_kot_number: number;
+          p_order_id: string;
+          p_status: Database["public"]["Enums"]["kitchen_status"];
+        };
+        Returns: Json;
+      };
+      settle_order: {
+        Args: {
+          p_client_request_id: string;
+          p_discount?: Json;
+          p_discount_reason?: string;
+          p_order_id: string;
+          p_payments?: Json;
+        };
+        Returns: Json;
+      };
     };
     Enums: {
       counter_kind: "order" | "invoice" | "kot";

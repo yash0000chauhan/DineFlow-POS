@@ -86,6 +86,7 @@ export default async function PosPage({
         tables={tables}
         existingOrder={existingOrder}
         presetTableId={presetTable && !presetTable.activeOrderId ? presetTable.id : null}
+        canCheckout={can(membership.role, "billing:manage")}
       />
     </div>
   );

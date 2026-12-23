@@ -3,9 +3,10 @@
 Restaurant billing and management software: point of sale, table management, kitchen display,
 billing with payment recording, invoices, menu management, reports and settings.
 
-> **Status:** Phase 3 complete — authentication, onboarding, roles, settings, analytics dashboard,
-> menu management, POS with cart, table management and orders. Kitchen display and billing
-> follow — see [`docs/PROGRESS.md`](docs/PROGRESS.md) and [`docs/HANDOVER.md`](docs/HANDOVER.md).
+> **Status:** Phase 4 complete — authentication, onboarding, roles, settings, analytics dashboard,
+> menu management, POS, tables, orders, checkout with payment recording (cash, UPI, card, split),
+> invoices with PDF and print receipts, and the kitchen display. Reports and deployment follow —
+> see [`docs/PROGRESS.md`](docs/PROGRESS.md) and [`docs/HANDOVER.md`](docs/HANDOVER.md).
 
 ## Tech stack
 
@@ -50,6 +51,8 @@ it is never committed).
 | `kitchen@spiceroute.example.com`     | Kitchen                                                  | Spice Route Bistro                  |
 | `owner@coastalcurry.example.com`     | Owner                                                    | Coastal Curry House (second tenant) |
 | `qa.onboarding@dineflow.example.com` | Owner of a restaurant created by the onboarding E2E test | QA Onboarding Kitchen               |
+| `qa.cashier@dineflow.example.com`    | Cashier (billing tests)                                  | QA Onboarding Kitchen               |
+| `qa.kitchen@dineflow.example.com`    | Kitchen (kitchen display tests)                          | QA Onboarding Kitchen               |
 
 New accounts can sign up at `/signup`; Supabase sends a confirmation email, then the user creates
 their restaurant on `/onboarding`.

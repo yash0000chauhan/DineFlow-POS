@@ -19,6 +19,8 @@ export const DEMO_ACCOUNTS = {
   kitchen: "kitchen@spiceroute.example.com",
   coastalOwner: "owner@coastalcurry.example.com",
   onboarding: "qa.onboarding@dineflow.example.com",
+  qaCashier: "qa.cashier@dineflow.example.com",
+  qaKitchen: "qa.kitchen@dineflow.example.com",
 } as const;
 
 export type DemoAccount = keyof typeof DEMO_ACCOUNTS;

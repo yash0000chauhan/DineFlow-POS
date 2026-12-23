@@ -33,7 +33,7 @@ export type ExistingOrder = {
   sentLines: OrderLine[];
 };
 
-type Action = "save" | "hold" | "send";
+type Action = "save" | "hold" | "send" | "checkout";
 
 export function PosTerminal({
   ownerKey,
@@ -44,6 +44,7 @@ export function PosTerminal({
   tables,
   existingOrder,
   presetTableId,
+  canCheckout,
 }: {
   ownerKey: string;
   currency: string;
@@ -53,6 +54,7 @@ export function PosTerminal({
   tables: PosTable[];
   existingOrder: ExistingOrder | null;
   presetTableId: string | null;
+  canCheckout: boolean;
 }) {
   const router = useRouter();
   const draft = useCartStore((s) => s.draft);
@@ -143,6 +145,11 @@ export function PosTerminal({
 
   function submit(action: Action) {
     if (!draft || pending) return;
+    if (action === "checkout" && draft.orderId && draft.lines.length === 0) {
+      setPending("checkout");
+      router.push(`/orders/${draft.orderId}/checkout`);
+      return;
+    }
     const input = {
       orderId: draft.orderId,
       requestId: draft.requestId,
@@ -158,7 +165,7 @@ export function PosTerminal({
         quantity: l.quantity,
         notes: l.notes,
       })),
-      action,
+      action: action === "checkout" ? ("send" as const) : action,
     };
 
     const check = saveOrderSchema.safeParse(input);
@@ -192,6 +199,14 @@ export function PosTerminal({
       }
 
       const { orderId, orderNumber, kotNumber } = result.data;
+      if (action === "checkout") {
+        if (kotNumber)
+          toast.success(`Order #${orderNumber} sent to the kitchen (KOT ${kotNumber})`);
+        setCartOpen(false);
+        store.getState().reset(ownerKey);
+        router.push(`/orders/${orderId}/checkout`);
+        return;
+      }
       if (action === "send") {
         toast.success(
           kotNumber
@@ -245,6 +260,7 @@ export function PosTerminal({
       onNote={(key, notes) => store.getState().note(key, notes)}
       onClear={() => setConfirmClear(true)}
       onSubmit={submit}
+      canCheckout={canCheckout}
     />
   );
 

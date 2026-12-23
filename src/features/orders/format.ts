@@ -21,6 +21,18 @@ export const PAYMENT_STATE_LABEL: Record<PaymentState, string> = {
   paid: "Paid",
 };
 
+/** Full date with year, for invoices and receipts. */
+export function formatFullDateTime(iso: string, timeZone: string): string {
+  return new Date(iso).toLocaleString("en-IN", {
+    timeZone,
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 export function formatDateTime(iso: string, timeZone: string): string {
   return new Date(iso).toLocaleString("en-IN", {
     timeZone,

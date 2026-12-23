@@ -121,3 +121,19 @@ export function calculateBill(input: BillInput): BillTotals {
     total: taxableAmount + tax,
   };
 }
+
+/**
+ * Splits a tax amount into central and state halves (CGST/SGST). An odd paisa goes to the
+ * central half, so the parts always add up to the tax exactly.
+ */
+export function splitTax(tax: number): { central: number; state: number } {
+  if (!Number.isSafeInteger(tax) || tax < 0) throw new Error("Tax must be a non-negative integer");
+  const state = Math.floor(tax / 2);
+  return { central: tax - state, state };
+}
+
+/** Change to return for a cash payment, or null when the cash received does not cover it. */
+export function cashChange(amount: number, received: number): number | null {
+  if (!Number.isSafeInteger(amount) || !Number.isSafeInteger(received)) return null;
+  return received >= amount ? received - amount : null;
+}

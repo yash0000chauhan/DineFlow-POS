@@ -26,6 +26,7 @@ export default async function TablesPage() {
       timeZone={restaurant.timezone}
       canManage={can(role, "tables:manage")}
       canOrder={can(role, "pos:use")}
+      canBill={can(role, "billing:manage")}
       showAmounts={can(role, "orders:amounts")}
     />
   );

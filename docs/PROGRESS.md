@@ -311,6 +311,99 @@ demo data preserved (4 live Urban Kitchen orders, prices, history). Handover: `d
 - E2E data accumulates in the QA restaurant only (cancelled orders, deactivated `E…` tables).
 - `auth_leaked_password_protection` still requires enabling in the Supabase dashboard.
 
-## Phase 4 — Billing, Payments, Invoices and Kitchen Display ⏳ next
+## Phase 4 — Billing, Payments, Invoices and Kitchen Display ✅ (2026-12-24)
+
+Target: `jkoccqlnzsbrbkpmmtug` only. Demo restaurants untouched: The Urban Kitchen still has 591
+invoices / 639 payments and its 4 live orders. Data-changing tests use the QA restaurant with
+two new QA staff accounts (`qa.cashier`, `qa.kitchen`).
+
+### Delivered
+
+- **Checkout** (`/orders/[id]/checkout`, reached from the POS "Checkout"/"Send & checkout"
+  button, order details and the "Bill" button on occupied tables): itemized summary, discount
+  (none / percent / rupees, reason required), service charge and tax rows, prominent amount
+  payable, payment method (cash with amount received, quick amounts and change; UPI and card with
+  an optional reference), split payments across up to three methods, confirm button that blocks
+  repeat submissions. Clear explanations when an order can't be billed (paid, cancelled, empty,
+  items not yet sent). Success screen: invoice number, amount, methods, change, Download invoice,
+  Print receipt, View invoice, Return to POS.
+- **Payments are recorded, not processed.** No card or UPI charge is simulated; card numbers
+  (13+ digits) are refused as references; no CVV/PIN fields exist.
+- **Invoices** (`/invoices`, `/invoices/[id]`): search by invoice or order number, date and
+  payment-method filters, pagination, invoice view (restaurant, GSTIN only when configured,
+  order, staff, customer, lines, discount, tax, payments, footer), A4 PDF download
+  (`/api/invoices/[id]/pdf`, jsPDF, multi-page, INR label) and a thermal-style print receipt
+  (browser print; app shell hidden).
+- **Kitchen display** (`/kitchen`): New / Preparing / Ready columns per KOT, table or order
+  type, quantities, preparation notes, elapsed time, delayed highlight (15 min), one-step actions
+  (Start preparing → Mark ready → Mark served), polling every 15 s plus refresh on focus/online and
+  a Refresh button. Voided lines stay on their ticket marked "Voided"; cancelled tickets appear in
+  a "Cancelled — don't prepare" strip for 15 minutes with Dismiss / Dismiss all. No prices.
+- **Navigation:** Kitchen Display (owner, manager, kitchen) and Invoices (owner, manager, cashier)
+  are now live.
+
+### Financial rules
+
+All amounts are integer paise, rates basis points. Order of calculation (identical in
+`calculateBill` and `settle_order`): subtotal of non-cancelled line snapshots → discount
+(`round(subtotal × bps / 10000)` or a flat amount ≤ subtotal) → service charge on the discounted
+subtotal → tax on discounted subtotal + service charge → total. Each step rounds half-up to the
+paisa; no rupee round-off. With a GSTIN, tax prints as CGST + SGST halves (odd paisa to CGST) that
+add up exactly. A 100% discount issues an invoice with no payment due. Payments must add up
+exactly to the total; cash may exceed its share (change is recorded).
+
+### Database changes
+
+- `20261224010000_billing_and_kitchen.sql`: `invoices.client_request_id` (unique per
+  restaurant), immutability triggers on invoices and payments, `settle_order` (one transaction:
+  lock order → idempotency check → state checks → authoritative totals → gapless invoice number →
+  invoice with snapshot → payments validated row by row → order paid, table freed → audit) and
+  `set_ticket_status` (forward-only kitchen transitions, kitchen/owner/manager only).
+- Seed: `supabase/seed/qa_staff_seed.sql` (QA cashier and kitchen accounts for the QA
+  restaurant); `npm run db:seed -- <file>` can now run a single seed file.
+
+### Verification (executed 2026-12-24)
+
+| Check                      | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `db:push`                  | 1 migration applied; local = remote (11/11)                                                                                                                                                                                                                                                                                                                                                                                                                |
+| format, typecheck, lint    | clean                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `npm test`                 | 16 files, 140 tests passed (new: billing order and rounding, discount limits, tax split, cash change, settlement schema, card-number guard, checkout logic, invoice model, 70-line multi-page PDF, kitchen transitions and delay rules)                                                                                                                                                                                                                    |
+| `npm run build`            | pass (`/orders/[id]/checkout`, `/invoices`, `/invoices/[id]`, `/kitchen`, `/api/invoices/[id]/pdf`)                                                                                                                                                                                                                                                                                                                                                        |
+| `npm run test:integration` | 5 files, 67 tests passed (13 new: TS/DB parity incl. service charge and 18% tax, 17 invalid inputs with rollback and no consumed invoice number, unsent/cancelled/paid rejection, idempotent retry, 5 competing settlements → exactly one, cross-restaurant and role denial, invoice/payment immutability, kitchen/waiter/other-restaurant invisibility, dashboard reconciliation with split payment, kitchen transitions incl. after payment)             |
+| `npm run test:e2e`         | 122 passed, 14 skipped by design (data-changing tests run on desktop only). New: full cashier → kitchen → incremental KOT → discount → cash → invoice → PDF → history → print → table → dashboard workflow; takeaway/UPI; delivery/card with card-number refusal; split cash+UPI; blocked states; kitchen voids/cancellations/dismiss; role access (waiter, kitchen, cashier, PDF 403/404); keyboard checkout; no overflow on new pages (1440 and Pixel 7) |
+| Visual review              | Checkout, success, invoice, receipt print, invoice list, kitchen display at 1440 / 1024 / 390 px; PDF pages rendered and inspected; no console errors                                                                                                                                                                                                                                                                                                      |
+| `db:advisors`              | No errors. Warnings: signed-in users can execute the order/billing/kitchen RPCs (intentional; each re-checks membership and role) and `auth_leaked_password_protection`                                                                                                                                                                                                                                                                                    |
+
+### Bugs found and fixed during verification
+
+- Selected toggles (discount type, payment method, POS order type) were barely distinguishable;
+  the outline toggle now shows an orange border and accent background when selected.
+- The kitchen board was flooded by cancelled tickets after bursts of cancellations; they now sit
+  in a separate dismissible strip for 15 minutes instead of filling the New column.
+- Invoice and receipt dates lacked the year; the receipt printed the table as "TQ2".
+- Split-payment method selector was shorter than the amount field (misaligned labels).
+- Test-only: E2E suites cancelled each other's QA orders when running in parallel (cleanup is now
+  scoped to the creating account); settled QA test orders left tickets on the QA kitchen display
+  (cleanup now serves them); a locator matched both the invoice link and its PDF link.
+- **Incident (corrected with approval):** the first QA staff seed reused two fixed user ids that
+  already belonged to the Urban Kitchen owner and manager, adding them as cashier/kitchen of the
+  QA restaurant and re-setting their passwords to the same demo password. The two membership rows
+  were deleted with your approval and the seed now uses unused ids (`e0000000-…`).
+
+### Known limitations
+
+- Invoices can't be voided or refunded from the UI yet (the schema supports void; no workflow).
+- Order lines saved in one request share a timestamp, so their order on the invoice snapshot is
+  not guaranteed to match the cart order (amounts are unaffected).
+- The kitchen display polls every 15 seconds rather than using Supabase Realtime.
+- The PDF uses the built-in Helvetica font: non-Latin item names print as "?" and ₹ is shown as
+  "INR"/"Rs.". The on-screen invoice and receipt render all characters.
+- Kitchen staff can still read order line prices and order subtotals through the API, though the
+  kitchen screens show none; invoices, payments and revenue are blocked by RLS.
+- Each cashier discount needs a reason but there is no approval threshold.
+- `auth_leaked_password_protection` still requires enabling in the Supabase dashboard.
+
+## Phase 5 — Reports, Final Acceptance and Deployment ⏳ next
 
 See `docs/IMPLEMENTATION_PLAN.md`.

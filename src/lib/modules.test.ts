@@ -21,17 +21,27 @@ describe("module registry", () => {
 
   it("gives each role only the finished modules it may use", () => {
     const keysFor = (role: (typeof ROLES)[number]) => navigationFor(role).map((m) => m.key);
-    expect(keysFor("owner")).toEqual(["dashboard", "pos", "tables", "orders", "menu", "settings"]);
-    expect(keysFor("manager")).toEqual([
+    const managers = [
       "dashboard",
       "pos",
       "tables",
       "orders",
+      "kitchen",
+      "invoices",
       "menu",
       "settings",
+    ];
+    expect(keysFor("owner")).toEqual(managers);
+    expect(keysFor("manager")).toEqual(managers);
+    expect(keysFor("cashier")).toEqual([
+      "dashboard",
+      "pos",
+      "tables",
+      "orders",
+      "invoices",
+      "menu",
     ]);
-    expect(keysFor("cashier")).toEqual(["dashboard", "pos", "tables", "orders", "menu"]);
     expect(keysFor("waiter")).toEqual(["dashboard", "pos", "tables", "orders", "menu"]);
-    expect(keysFor("kitchen")).toEqual(["dashboard", "orders", "menu"]);
+    expect(keysFor("kitchen")).toEqual(["dashboard", "orders", "kitchen", "menu"]);
   });
 });

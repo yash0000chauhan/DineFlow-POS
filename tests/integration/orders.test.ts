@@ -4,7 +4,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/types/database";
 
 import { URBAN_KITCHEN_ID } from "../fixtures/demo";
-import { cancelOpenQaOrders, ensureQaFixtures, type QaFixtures } from "../fixtures/qa-restaurant";
+import {
+  cancelOpenQaOrders,
+  ensureQaFixtures,
+  type QaFixtures,
+  serveQaTickets,
+} from "../fixtures/qa-restaurant";
 import { signedInClient } from "../fixtures/supabase";
 
 type Client = SupabaseClient<Database>;
@@ -75,6 +80,7 @@ beforeEach(async () => {
 
 afterAll(async () => {
   await cancelOpenQaOrders(qa, fx.restaurantId);
+  await serveQaTickets(qa, fx.restaurantId);
   await Promise.all(
     [qa, urbanWaiter, urbanKitchen, urbanManager, coastalOwner].map((c) =>
       c.auth.signOut({ scope: "local" }),

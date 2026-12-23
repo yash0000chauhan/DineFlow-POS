@@ -97,7 +97,8 @@ test.describe("order workflows (QA restaurant)", () => {
     if (testInfo.project.name !== "desktop-chromium") return;
     const qa = await signedInClient("onboarding");
     const fx = await ensureQaFixtures(qa);
-    await cancelOpenQaOrders(qa, fx.restaurantId);
+    const { data: me } = await qa.auth.getUser();
+    await cancelOpenQaOrders(qa, fx.restaurantId, me.user!.id);
     await qa.auth.signOut({ scope: "local" });
   });
 
@@ -105,7 +106,8 @@ test.describe("order workflows (QA restaurant)", () => {
     if (testInfo.project.name !== "desktop-chromium") return;
     const qa = await signedInClient("onboarding");
     const fx = await ensureQaFixtures(qa);
-    await cancelOpenQaOrders(qa, fx.restaurantId);
+    const { data: me } = await qa.auth.getUser();
+    await cancelOpenQaOrders(qa, fx.restaurantId, me.user!.id);
     await qa.auth.signOut({ scope: "local" });
   });
 

@@ -1,72 +1,101 @@
 # DineFlow POS — Handover
 
-Current state after **Phase 3 (POS, cart, tables, orders)**. Read `AGENTS.md`, `docs/PROGRESS.md`
-and `docs/DATABASE.md` before continuing. Supabase project: `jkoccqlnzsbrbkpmmtug` only — use the
+Current state after **Phase 4 (billing, payment recording, PDF invoices, kitchen display)**,
+committed on top of `97f73cc` (Phase 3). Read `AGENTS.md`, `docs/PROGRESS.md` and
+`docs/DATABASE.md` before continuing. Supabase project: `jkoccqlnzsbrbkpmmtug` only — use the
 guarded `npm run db:*` scripts; never reset the remote database or delete demo data.
 
-## Features implemented in Phase 3
+## What works
 
-| Area      | What works                                                                                                                                                                                                                                            |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| POS       | Menu search, category filter, photos, veg marks, sold-out blocking; cart with order type, table, guests, customer details, quantities 1–99, notes, remove, clear (confirmed), estimated GST and total; Send / Save / Hold; resume held or open orders |
-| Cart      | Zustand in `sessionStorage`, scoped to user + restaurant, cleared on sign-out and restaurant switch; display-only prices                                                                                                                              |
-| Tables    | Floor by area with live status from orders, order number, item count, value (permission-gated), held badge; create / edit / deactivate / restore (owner, manager); duplicate and occupied guards; filters                                             |
-| Orders    | List with filters (search, date, status, type) and pagination; detail with lines, KOTs, kitchen state, estimated bill; resume, send to kitchen, cancel with reason, void sent line (owner, manager)                                                   |
-| Integrity | Server prices every line; gapless order and KOT numbers; idempotent saves; one active order per table (DB index); finalized orders immutable; cancellations and voids audited; kitchen staff see no amounts                                           |
+| Area      | Features                                                                                                                                                                                       |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POS       | Menu, cart, dine-in/takeaway/delivery, save, hold, send to kitchen, **Checkout / Send & checkout**                                                                                             |
+| Tables    | Live floor, table management, **Bill** button on occupied tables                                                                                                                               |
+| Orders    | List, filters, detail, resume, cancel, void sent items, **Checkout** and **View invoice** links                                                                                                |
+| Checkout  | Discount (percent or rupees, with reason), service charge, tax (CGST/SGST with a GSTIN), cash with change, UPI/card with reference, split payments, blocked-state explanations, success screen |
+| Invoices  | History with search, date and method filters, pagination; invoice view; A4 PDF; thermal-style print receipt                                                                                    |
+| Kitchen   | New / Preparing / Ready board per KOT, notes, elapsed time, delay highlight, one-step actions, 15 s polling, cancelled strip with dismiss                                                      |
+| Dashboard | Revenue, orders, AOV, payment methods, best sellers, recent orders and occupancy update from real settlements                                                                                  |
 
-## Database migrations (applied)
+Payments are **recorded** (cash, UPI, card), never processed; no card data, CVV or PIN is
+collected, and references that look like card numbers are refused.
 
-- `supabase/migrations/20261224000000_pos_orders_tables.sql`
-- `supabase/migrations/20261224000100_save_order_defaults.sql`
+## Financial rules
 
-RPCs: `save_order`, `send_order_to_kitchen`, `cancel_order`, `cancel_order_item`. Errors are stable
-codes mapped to UI text in `src/features/orders/errors.ts`. Details in `docs/DATABASE.md`.
+Integer paise, basis-point rates. Subtotal (line snapshots) → discount → service charge on the
+discounted subtotal → tax on discounted subtotal + service charge → total; each step rounds
+half-up to the paisa (`calculateBill` in `src/lib/money.ts` and `settle_order` are identical and
+parity-tested). CGST/SGST halves come from `splitTax` and always add up to the tax. Payments must
+sum exactly to the total.
 
-## Files
+## Database
 
-- **New:** `src/features/pos/*` (cart logic, menu panel, cart panel, terminal), `src/features/tables/*`,
-  `src/features/orders/*` (schemas, actions, queries, errors, toolbar, actions UI),
-  `src/stores/cart-store.ts`, `src/lib/timezone.ts`, `src/app/(app)/{pos,tables,orders}/**`,
-  `tests/integration/orders.test.ts`, `tests/e2e/{pos,tables}.spec.ts`, `tests/fixtures/qa-restaurant.ts`.
-- **Changed:** `src/lib/auth/permissions.ts` (`orders:amounts`, `orders:void_sent`),
-  `src/lib/modules.ts` (POS, tables, orders live), sign-out and restaurant switch clear the cart,
-  `src/types/database.ts` (regenerated), `supabase/seed/urban_kitchen_seed.sql`, E2E auth setup and
-  navigation/responsive tests.
+Migrations applied: 11 (local = remote). Phase 4 added
+`supabase/migrations/20261224010000_billing_and_kitchen.sql`:
+
+- `settle_order` — single transaction with row lock, idempotency (`invoices.client_request_id`),
+  authoritative totals, gapless invoice number, snapshot, payments, order/table update, audit.
+- `set_ticket_status` — forward-only kitchen transitions.
+- Triggers make issued invoices and payments immutable.
+
+Seed `supabase/seed/qa_staff_seed.sql` adds `qa.cashier@` and `qa.kitchen@dineflow.example.com`
+(password `DEMO_PASSWORD`) to the QA restaurant. Run one seed file with
+`npm run db:seed -- supabase/seed/qa_staff_seed.sql`.
+
+## Main files
+
+- `src/features/billing/` — `schemas.ts`, `errors.ts`, `actions.ts` (`settleOrder`),
+  `queries.ts`, `checkout.ts` (client estimate and payment rows), `invoice-model.ts`,
+  `invoice-pdf.ts`, components (checkout form, payment fields, success, invoice document/receipt,
+  invoice actions, invoices toolbar).
+- `src/features/kitchen/` — `queries.ts`, `actions.ts`, `schemas.ts`, `dismissed-tickets.ts`,
+  `components/kitchen-board.tsx`.
+- Routes: `src/app/(app)/orders/[id]/checkout`, `src/app/(app)/invoices`,
+  `src/app/(app)/invoices/[id]`, `src/app/(app)/kitchen`, `src/app/api/invoices/[id]/pdf/route.ts`.
+- Changed: POS cart/terminal (checkout), order detail, tables board, module registry, money
+  utilities (`splitTax`, `cashChange`), outline toggle style, print styles in the app shell.
+- Tests: `tests/integration/billing.test.ts`, `tests/e2e/billing.spec.ts`,
+  `tests/e2e/billing-access.spec.ts`, `src/features/billing/billing.test.ts`,
+  `src/features/kitchen/kitchen.test.ts`; QA fixtures can scope cleanup by creator and serve
+  leftover QA tickets.
 
 ## Test results (executed 2026-12-24)
 
-| Suite                        | Result                    |
-| ---------------------------- | ------------------------- |
-| format, typecheck, lint      | clean                     |
-| Unit (`npm test`)            | 122 passed (14 files)     |
-| Build                        | pass                      |
-| Integration                  | 54 passed (4 files)       |
-| E2E (desktop 1440 + Pixel 7) | 97 passed, 8 skipped      |
-| `db:advisors`                | no errors; known warnings |
+| Suite                                    | Result                           |
+| ---------------------------------------- | -------------------------------- |
+| format, typecheck, lint                  | clean                            |
+| Unit (`npm test`)                        | 140 passed (16 files)            |
+| Build                                    | pass                             |
+| Integration (`npm run test:integration`) | 67 passed (5 files)              |
+| E2E (`npm run test:e2e`, 1440 + Pixel 7) | 122 passed, 14 skipped by design |
+| `db:advisors`                            | no errors; intentional warnings  |
+| Secret scan of the commit                | clean                            |
 
-## Bugs found and fixed
-
-Delivery-details constraint vs. historical orders; PostgREST not finding `save_order` without
-defaults; mobile cart sheet opening on desktop; mobile POS horizontal overflow (and a responsive test
-that could not see it); "Not sent" shown for lines waiting in the kitchen; clipped Void column at
-390 px; several test races. Details in `docs/PROGRESS.md`.
+Not tested: real thermal printers (browser print only), Supabase Realtime (polling is used), high
+invoice volumes, Safari and Firefox (Chromium only).
 
 ## Screenshots
 
-`docs/screenshots/phase-3/`: POS (1440), cart sheet (390), tables (1440), orders (1440),
-order detail (1440, 390, kitchen role).
+`docs/screenshots/phase-4/`: checkout with split payment, payment success, invoice (desktop and
+mobile), print receipt, invoice history, kitchen display (desktop and mobile), A4 PDF page 1 and
+page 2 of a long invoice. The invoice page screenshots predate adding the year to invoice dates.
+Phase 3 screenshots are in `docs/screenshots/phase-3/`.
 
 ## Remaining limitations
 
-- Order type and table are fixed once an order exists.
-- No kitchen display; kitchen status is not advanced in the UI yet.
-- Billing, invoices and payments are not exposed; orders stay open until checkout exists.
-- The four seeded live orders remain open.
-- E2E data accumulates in the QA restaurant (cancelled orders, deactivated `E…` tables).
+- No invoice void/refund workflow in the UI.
+- Invoice line order follows insertion, which may differ from cart order for lines saved together.
+- Kitchen display polls (15 s) instead of Realtime; dismissed cancellations are remembered per
+  device only.
+- PDF font is Latin-only (non-Latin names print as "?"; amounts labelled INR).
+- Kitchen staff can read order line prices through the API (not shown in the UI).
+- No discount approval threshold (a reason is required and audited).
+- The four seeded live Urban Kitchen orders remain open by design; the QA restaurant accumulates
+  test invoices (immutable by design).
 - `auth_leaked_password_protection` must be enabled in the Supabase dashboard.
 
-## Next phase (Phase 4 — not started)
+## Next phase (Phase 5 — not started)
 
-Kitchen display (Realtime, `set_kitchen_status`: waiting → preparing → ready → served), then
-billing: `issue_invoice` with discount and service charge, `record_payment` with split payments and
-change, table release on payment, invoice list, PDF (jsPDF), void with reason.
+Reports (date-range sales, tax and payment-method summaries, CSV export from SQL aggregates),
+final acceptance testing across roles, production deployment to Vercel with environment setup and
+a smoke run against the deployed URL.

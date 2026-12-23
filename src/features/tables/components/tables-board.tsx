@@ -2,6 +2,7 @@
 
 import {
   ArchiveRestore,
+  CreditCard,
   Ban,
   Clock,
   ExternalLink,
@@ -58,6 +59,7 @@ export function TablesBoard({
   timeZone,
   canManage,
   canOrder,
+  canBill,
   showAmounts,
 }: {
   tables: FloorTable[];
@@ -65,6 +67,7 @@ export function TablesBoard({
   timeZone: string;
   canManage: boolean;
   canOrder: boolean;
+  canBill: boolean;
   showAmounts: boolean;
 }) {
   const [query, setQuery] = useState("");
@@ -200,6 +203,7 @@ export function TablesBoard({
                   timeZone={timeZone}
                   canManage={canManage}
                   canOrder={canOrder}
+                  canBill={canBill}
                   showAmounts={showAmounts}
                   onEdit={() => setDialog({ open: true, table })}
                   onToggleActive={() => setConfirm(table)}
@@ -249,6 +253,7 @@ function TableCard({
   timeZone,
   canManage,
   canOrder,
+  canBill,
   showAmounts,
   onEdit,
   onToggleActive,
@@ -258,6 +263,7 @@ function TableCard({
   timeZone: string;
   canManage: boolean;
   canOrder: boolean;
+  canBill: boolean;
   showAmounts: boolean;
   onEdit: () => void;
   onToggleActive: () => void;
@@ -367,6 +373,17 @@ function TableCard({
                   Open order
                 </Link>
               </Button>
+              {canBill ? (
+                <Button asChild variant="outline" className="h-10">
+                  <Link
+                    href={`/orders/${table.order.id}/checkout`}
+                    aria-label={`Checkout table ${table.label}`}
+                  >
+                    <CreditCard className="size-4" aria-hidden />
+                    Bill
+                  </Link>
+                </Button>
+              ) : null}
               <Button
                 asChild
                 variant="outline"

@@ -27,8 +27,9 @@ Tests that change shared data restore it in `finally` blocks and run on one proj
 | E2E-07  | Tables: create, duplicate rejected, edit, search, deactivate/restore; waiter read-only                                      | 3     | Passing |
 | E2E-08  | POS: search/filter, sold-out blocked, cart edit/notes/persistence, dine-in/takeaway/delivery, hold/resume, send, cancel     | 3     | Passing |
 | E2E-08b | Orders: kitchen sees no amounts/actions, paid orders read-only, pagination and type filter, mobile cart sheet               | 3     | Passing |
-| E2E-08c | Kitchen display → ready → served                                                                                            | 4     | Planned |
-| E2E-09  | Issue invoice with discount, split payment, PDF download                                                                    | 4     | Planned |
+| E2E-08c | Kitchen display: ticket appears, preparing → ready → served, incremental KOT, voids and cancellations, no prices            | 4     | Passing |
+| E2E-09  | Checkout: discount, tax, cash change, UPI, card (card numbers refused), split, invoice, PDF, print, history, blocked states | 4     | Passing |
+| E2E-09b | Billing access: waiter/kitchen denied checkout and invoices, PDF 403/404, keyboard-operable checkout                        | 4     | Passing |
 | E2E-10  | Dashboard and reports reflect the settled order                                                                             | 5     | Planned |
 
 Sign-up never submits to Supabase in automated tests: confirmation emails to fake addresses would
@@ -53,6 +54,14 @@ audit, finalized orders immutable, manager-only cancel after send, kitchen and c
 direct table writes denied, occupied-table guard, price history, dashboard occupancy. Mutating
 tests use the QA restaurant and cancel what they create.
 
+## Billing tests (`tests/integration/billing.test.ts`)
+
+TS/DB calculation parity (flat, percent, 100%, service charge, 18% tax), 17 invalid inputs that
+must roll back without consuming an invoice number, unsent/cancelled/paid rejection, idempotent
+retries, 5 competing settlements (exactly one wins), same-request races, immutability of invoices
+and payments, role and cross-restaurant denial, invoice/payment invisibility for kitchen, waiters
+and other restaurants, dashboard reconciliation with split payments, kitchen transitions.
+
 ## Unit coverage
 
 - `src/lib/money.ts`: discount types, rounding, validation.
@@ -61,6 +70,8 @@ tests use the QA restaurant and cancel what they create.
 - Open-redirect protection (`safeNextPath`).
 - Time-zone-aware greeting and start-of-day.
 - Cart operations and estimates, order input schema, orders URL builder.
+- Billing order and rounding, tax split, cash change, settlement schema, checkout logic, invoice
+  model, multi-page PDF content, kitchen transitions and delay rules.
 
 ## Manual QA checklist (per phase)
 

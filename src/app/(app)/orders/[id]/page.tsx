@@ -1,4 +1,4 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, CreditCard, ReceiptText } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -16,6 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { getInvoiceIdForOrder } from "@/features/billing/queries";
 import { CancelItemButton, OrderActions } from "@/features/orders/components/order-actions";
 import {
   formatDateTime,
@@ -66,6 +67,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const hasUnsent = activeLines.some((l) => l.sentAt === null);
   const canOrder = can(role, "pos:use");
   const canVoid = can(role, "orders:void_sent");
+  const canBill = can(role, "billing:manage");
+  const invoiceId =
+    showPayments && order.status === "paid" ? await getInvoiceIdForOrder(order.id) : null;
   const totals = estimateTotals(activeLines, {
     taxRateBps: restaurant.tax_rate_bps,
     serviceChargeBps: restaurant.service_charge_bps,
@@ -109,15 +113,33 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             {order.heldAt && open ? <Badge variant="secondary">On hold</Badge> : null}
           </div>
         </div>
-        {open && canOrder ? (
-          <OrderActions
-            orderId={order.id}
-            orderNumber={order.orderNumber}
-            canEdit
-            canCancel={!hasSent || canVoid}
-            hasUnsent={hasUnsent}
-          />
-        ) : null}
+        <div className="flex flex-wrap gap-2">
+          {open && canBill && activeLines.length > 0 ? (
+            <Button asChild className="h-10">
+              <Link href={`/orders/${order.id}/checkout`}>
+                <CreditCard className="size-4" aria-hidden />
+                Checkout
+              </Link>
+            </Button>
+          ) : null}
+          {invoiceId ? (
+            <Button asChild variant="outline" className="h-10">
+              <Link href={`/invoices/${invoiceId}`}>
+                <ReceiptText className="size-4" aria-hidden />
+                View invoice
+              </Link>
+            </Button>
+          ) : null}
+          {open && canOrder ? (
+            <OrderActions
+              orderId={order.id}
+              orderNumber={order.orderNumber}
+              canEdit
+              canCancel={!hasSent || canVoid}
+              hasUnsent={hasUnsent}
+            />
+          ) : null}
+        </div>
       </div>
 
       {order.cancelReason ? (

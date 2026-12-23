@@ -80,9 +80,27 @@ export const MODULES: readonly AppModule[] = [
   { ...planned("pos", "Point of Sale", "/pos", ShoppingCart, "P0", "pos:use"), status: "done" },
   { ...planned("tables", "Tables", "/tables", LayoutGrid, "P0", "tables:view"), status: "done" },
   { ...planned("orders", "Orders", "/orders", ClipboardList, "P0", "orders:view"), status: "done" },
-  planned("kitchen", "Kitchen Display", "/kitchen", ChefHat, "P0", "kitchen:view"),
-  planned("billing", "Billing & Payments", "/billing", CreditCard, "P0", "billing:manage"),
-  planned("invoices", "Invoices", "/invoices", ReceiptText, "P0", "invoices:view"),
+  {
+    ...planned("kitchen", "Kitchen Display", "/kitchen", ChefHat, "P0", "kitchen:view"),
+    status: "done",
+  },
+  // Checkout is reached from an order (POS, order details, tables), not from the sidebar.
+  {
+    ...planned(
+      "billing",
+      "Billing & Payments",
+      "/orders/[id]/checkout",
+      CreditCard,
+      "P0",
+      "billing:manage",
+    ),
+    status: "done",
+    showInNav: false,
+  },
+  {
+    ...planned("invoices", "Invoices", "/invoices", ReceiptText, "P0", "invoices:view"),
+    status: "done",
+  },
   {
     key: "menu",
     name: "Menu",

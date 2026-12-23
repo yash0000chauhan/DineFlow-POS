@@ -2,6 +2,7 @@
 
 import {
   ChefHat,
+  CreditCard,
   Loader2,
   Minus,
   PauseCircle,
@@ -67,20 +68,22 @@ export function CartPanel({
   onNote,
   onClear,
   onSubmit,
+  canCheckout,
 }: {
   draft: Draft;
   sentLines: OrderLine[];
   tables: PosTable[];
   currency: string;
   rates: { taxRateBps: number; serviceChargeBps: number };
-  pending: "save" | "hold" | "send" | null;
+  pending: "save" | "hold" | "send" | "checkout" | null;
   errors: CartErrors;
   onUpdate: (patch: Partial<Draft>) => void;
   onChange: (key: string, delta: number) => void;
   onRemove: (key: string) => void;
   onNote: (key: string, notes: string) => void;
   onClear: () => void;
-  onSubmit: (action: "save" | "hold" | "send") => void;
+  onSubmit: (action: "save" | "hold" | "send" | "checkout") => void;
+  canCheckout: boolean;
 }) {
   const existing = draft.orderId !== null;
   const activeSent = sentLines.filter((l) => l.kitchenStatus !== "cancelled");
@@ -362,6 +365,21 @@ export function CartPanel({
             )}
             Hold
           </Button>
+          {canCheckout ? (
+            <Button
+              variant={hasNewLines ? "secondary" : "default"}
+              className="col-span-2 h-11"
+              onClick={() => onSubmit("checkout")}
+              disabled={busy || (!existing && !hasNewLines)}
+            >
+              {pending === "checkout" ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden />
+              ) : (
+                <CreditCard className="size-4" aria-hidden />
+              )}
+              {hasNewLines ? "Send & checkout" : "Checkout"}
+            </Button>
+          ) : null}
         </div>
       </footer>
     </section>

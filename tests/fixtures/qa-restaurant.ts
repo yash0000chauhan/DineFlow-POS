@@ -114,18 +114,60 @@ export async function ensureQaFixtures(qaOwner: Client): Promise<QaFixtures> {
   };
 }
 
-/** Cancels every open order in the QA restaurant so tables are free for the next test. */
-export async function cancelOpenQaOrders(qaOwner: Client, restaurantId: string) {
-  const { data } = await qaOwner
+/**
+ * Cancels open orders in the QA restaurant so tables are free for the next test. Pass `createdBy`
+ * to only touch orders created by one account, so suites running in parallel don't interfere.
+ */
+export async function cancelOpenQaOrders(
+  qaOwner: Client,
+  restaurantId: string,
+  createdBy?: string,
+) {
+  let query = qaOwner
     .from("orders")
     .select("id")
     .eq("restaurant_id", restaurantId)
     .eq("status", "open");
+  if (createdBy) query = query.eq("created_by", createdBy);
+  const { data } = await query;
   for (const order of data ?? []) {
     const { error } = await qaOwner.rpc("cancel_order", {
       p_order_id: order.id,
       p_reason: "Automated test cleanup",
     });
     if (error) throw new Error(`Could not cancel QA order ${order.id}: ${error.message}`);
+  }
+}
+
+const NEXT = { pending: "preparing", preparing: "ready", ready: "served" } as const;
+
+/**
+ * Moves every remaining QA kitchen ticket to served (tests settle orders but nobody cooks them),
+ * so the QA kitchen display only shows what a test is currently doing.
+ */
+export async function serveQaTickets(qaOwner: Client, restaurantId: string) {
+  for (let pass = 0; pass < 4; pass++) {
+    const { data, error } = await qaOwner
+      .from("order_items")
+      .select("order_id, kot_number, kitchen_status")
+      .eq("restaurant_id", restaurantId)
+      .in("kitchen_status", ["pending", "preparing", "ready"])
+      .not("sent_at", "is", null)
+      .not("kot_number", "is", null);
+    if (error) throw error;
+    if (data.length === 0) return;
+    const seen = new Set<string>();
+    for (const item of data) {
+      const status = item.kitchen_status as keyof typeof NEXT;
+      const key = `${item.order_id}:${item.kot_number}:${status}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const { error: moveError } = await qaOwner.rpc("set_ticket_status", {
+        p_order_id: item.order_id,
+        p_kot_number: item.kot_number!,
+        p_status: NEXT[status],
+      });
+      if (moveError && moveError.message !== "invalid_transition") throw moveError;
+    }
   }
 }

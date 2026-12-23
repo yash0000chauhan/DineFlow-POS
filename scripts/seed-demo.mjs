@@ -5,7 +5,20 @@ import { join } from "node:path";
 
 import { assertLinkedProject } from "./supabase-guard.mjs";
 
-const SEED_FILES = ["supabase/seed/demo_seed.sql", "supabase/seed/urban_kitchen_seed.sql"];
+const ALL_SEED_FILES = [
+  "supabase/seed/demo_seed.sql",
+  "supabase/seed/urban_kitchen_seed.sql",
+  "supabase/seed/qa_staff_seed.sql",
+];
+
+// `npm run db:seed -- <file>` runs only the named seed files (must be listed above).
+const requested = process.argv.slice(2);
+const unknown = requested.filter((file) => !ALL_SEED_FILES.includes(file));
+if (unknown.length > 0) {
+  console.error(`Unknown seed file(s): ${unknown.join(", ")}`);
+  process.exit(1);
+}
+const SEED_FILES = requested.length > 0 ? requested : ALL_SEED_FILES;
 
 const ref = assertLinkedProject();
 

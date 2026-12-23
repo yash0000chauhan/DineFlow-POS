@@ -138,7 +138,7 @@ export async function getActiveTables(restaurantId: string): Promise<PosTable[]>
   }));
 }
 
-async function staffNames(ids: string[]): Promise<Map<string, string>> {
+export async function staffNames(ids: string[]): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map();
   const supabase = await createClient();
   const { data, error } = await supabase

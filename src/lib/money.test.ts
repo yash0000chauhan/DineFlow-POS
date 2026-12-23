@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   calculateBill,
+  cashChange,
   formatMoney,
   formatMoneyCompact,
   fromMinor,
   minorToInput,
   parseMajorToMinor,
+  splitTax,
   toMinor,
 } from "@/lib/money";
 
@@ -129,5 +131,69 @@ describe("calculateBill", () => {
       calculateBill({ lines: [{ unitPrice: 10.5, quantity: 1 }], taxRateBps: 0 }),
     ).toThrow();
     expect(() => calculateBill({ lines, taxRateBps: 10_001 })).toThrow();
+  });
+});
+
+describe("billing rules", () => {
+  it("documents the exact order: discount, then service charge, then tax, each rounded half-up", () => {
+    // 2 × ₹120 + ₹60 = ₹300; 12.5% discount = ₹37.50; service 10% of ₹262.50 = ₹26.25;
+    // GST 5% of ₹288.75 = ₹14.4375 → ₹14.44; total ₹303.19
+    expect(
+      calculateBill({
+        lines: [
+          { unitPrice: 12000, quantity: 2 },
+          { unitPrice: 6000, quantity: 1 },
+        ],
+        taxRateBps: 500,
+        serviceChargeBps: 1000,
+        discount: { type: "percent", bps: 1250 },
+      }),
+    ).toEqual({
+      subtotal: 30000,
+      discount: 3750,
+      serviceCharge: 2625,
+      taxableAmount: 28875,
+      tax: 1444,
+      total: 30319,
+    });
+  });
+
+  it("supports zero, maximum and flat discounts", () => {
+    const lines = [{ unitPrice: 33333, quantity: 3 }];
+    expect(calculateBill({ lines, taxRateBps: 500 }).total).toBe(104999);
+    expect(
+      calculateBill({ lines, taxRateBps: 500, discount: { type: "percent", bps: 0 } }).discount,
+    ).toBe(0);
+    expect(
+      calculateBill({ lines, taxRateBps: 500, discount: { type: "percent", bps: 10_000 } }).total,
+    ).toBe(0);
+    expect(
+      calculateBill({ lines, taxRateBps: 500, discount: { type: "flat", amount: 99999 } }).total,
+    ).toBe(0);
+    expect(() =>
+      calculateBill({ lines, taxRateBps: 500, discount: { type: "percent", bps: 10_001 } }),
+    ).toThrow();
+    expect(() =>
+      calculateBill({ lines, taxRateBps: 500, discount: { type: "flat", amount: -1 } }),
+    ).toThrow();
+  });
+
+  it("splits tax into halves that reconcile exactly", () => {
+    expect(splitTax(1444)).toEqual({ central: 722, state: 722 });
+    expect(splitTax(1351)).toEqual({ central: 676, state: 675 });
+    expect(splitTax(0)).toEqual({ central: 0, state: 0 });
+    for (const tax of [1, 7, 99, 12345, 9_999_999]) {
+      const { central, state } = splitTax(tax);
+      expect(central + state).toBe(tax);
+    }
+    expect(() => splitTax(-1)).toThrow();
+    expect(() => splitTax(1.5)).toThrow();
+  });
+
+  it("computes cash change and rejects insufficient cash", () => {
+    expect(cashChange(28350, 30000)).toBe(1650);
+    expect(cashChange(28350, 28350)).toBe(0);
+    expect(cashChange(28350, 28349)).toBeNull();
+    expect(cashChange(28350, 1.5)).toBeNull();
   });
 });
