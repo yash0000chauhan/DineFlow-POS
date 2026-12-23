@@ -13,11 +13,20 @@ alwaysApply: true
 ## Authentication & authorization
 - Supabase Auth with cookie sessions via `@supabase/ssr`. Session refresh happens in `src/proxy.ts`.
 - Use `supabase.auth.getUser()` / `getClaims()` (verified) on the server — never trust `getSession()` alone for authorization.
-- Roles: `owner`, `manager`, `cashier`, `waiter`, `kitchen`. Every Server Action checks the role before acting.
-- Authorization is enforced twice: in the Server Action (UX + early exit) and by Postgres Row Level Security (source of truth).
+- Roles: `owner`, `manager`, `cashier`, `waiter`, `kitchen`. Every Server Action calls `authorize(permission)` from `@/lib/auth/session` before acting.
+- Authorization is enforced twice: in the Server Action (UX + early exit) and by Postgres Row Level Security (source of truth). Keep `src/lib/auth/permissions.ts` and the RLS policies in sync.
+- Redirect targets from user input go through `safeNextPath` (same-origin relative paths only).
+- Sign-out uses `scope: "local"` so one terminal does not end other devices' sessions.
+
+## Supabase project safety
+- Only target project `jkoccqlnzsbrbkpmmtug`; use `npm run db:*` (guarded) or `--remote=<ref>`. Inspection queries use `--read-only`.
+- Never reset or delete data. Seeds are idempotent. Tests that modify shared demo data must restore it and must wait for hydrated values before reading them.
+- Demo passwords live only in `.env.local` (`DEMO_PASSWORD`).
 
 ## Database
-- RLS enabled on every table, scoped by `restaurant_id` via a `is_member_of(restaurant_id)`-style helper.
+- RLS enabled on every table, scoped by `restaurant_id` via `private.is_member` / `private.has_role`.
+- Child tables reference parents with composite `(id, restaurant_id)` foreign keys.
+- Grant `update` on specific columns only; identity/ownership columns are never client-writable.
 - `security definer` functions set `search_path = ''` and re-check membership/role inside.
 - No string-built SQL; use the Supabase query builder or parameterised RPCs.
 - Money-critical operations are atomic Postgres functions; invoices and payments are append-only (void, never delete).

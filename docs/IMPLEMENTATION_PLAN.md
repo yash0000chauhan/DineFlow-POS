@@ -3,6 +3,8 @@
 Each phase ends with: `npm run check` + `npm run build` passing, relevant E2E tests passing,
 `docs/PROGRESS.md` updated with real results, and a Git commit.
 
+**Status:** Phase 0 done · Phase 1 done · Phase 2 next.
+
 | Phase                              | Scope                                                                                                                                                                                                                                             | Exit criteria                                                                                          |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | **0. Foundation**                  | Next.js 16 + TS strict, Tailwind v4 + shadcn, Supabase clients, env validation, money module, Vitest, Playwright, ESLint, Prettier, rules, docs, CI workflow, Git                                                                                 | Typecheck, lint, unit tests, build and E2E smoke pass                                                  |

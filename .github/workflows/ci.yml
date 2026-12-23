@@ -12,7 +12,11 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,12 +25,22 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - run: npm run format:check
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+
+      # Database and browser tests need the Supabase demo project; skipped when secrets are absent.
+      - name: Integration tests (RLS against Supabase)
+        if: env.DEMO_PASSWORD != ''
+        run: npm run test:integration
+      - name: Install Playwright browser
+        if: env.DEMO_PASSWORD != ''
+        run: npx playwright install --with-deps chromium
+      - name: End-to-end tests
+        if: env.DEMO_PASSWORD != ''
+        run: npm run test:e2e
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: failure() && env.DEMO_PASSWORD != ''
         with:
           name: playwright-report
           path: playwright-report
-          retention-days: 7
+          retention-days: 3

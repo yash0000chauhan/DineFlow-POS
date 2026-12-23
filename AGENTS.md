@@ -15,7 +15,18 @@ Guidance for AI coding agents working in this repository. Detailed rules live in
 | Typecheck + lint + unit tests | `npm run check`                       |
 | Production build              | `npm run build`                       |
 | E2E tests                     | `npm run test:e2e`                    |
+| RLS integration tests         | `npm run test:integration`            |
+| Apply migrations              | `npm run db:push -- --yes`            |
+| Regenerate DB types           | `npm run db:types`                    |
+| Seed demo data (idempotent)   | `npm run db:seed`                     |
 | Format                        | `npm run format`                      |
+
+## Supabase safety
+
+- The account owns unrelated production projects. Only ever target `jkoccqlnzsbrbkpmmtug`
+  (`SUPABASE_PROJECT_REF`); use the `db:*` scripts or pass `--remote=<ref>` explicitly.
+- Use `--read-only` for inspection queries. Never reset or delete data; seeds must be idempotent.
+- After any schema change: migration file → `db:push` → `db:types` → `test:integration`.
 
 ## Hard rules
 
@@ -31,7 +42,8 @@ Guidance for AI coding agents working in this repository. Detailed rules live in
 ## Layout
 
 `src/app` routes · `src/features/<module>` vertical slices · `src/components/{ui,layout,shared}` ·
-`src/lib` helpers · `src/stores` Zustand · `supabase/migrations` SQL · `tests/{unit,e2e}`.
+`src/lib` helpers (auth/session, permissions) · `src/stores` Zustand · `supabase/migrations` SQL ·
+`tests/{integration,e2e}` (unit tests sit next to source).
 
 <!-- BEGIN:nextjs-agent-rules -->
 

@@ -14,7 +14,14 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
-    "check": "npm run typecheck && npm run lint && npm run test"
+    "check": "npm run typecheck && npm run lint && npm run test",
+    "db:push": "node scripts/supabase-remote.mjs push",
+    "db:push:dry": "node scripts/supabase-remote.mjs push:dry",
+    "db:types": "node scripts/supabase-remote.mjs types",
+    "db:advisors": "node scripts/supabase-remote.mjs advisors",
+    "db:migrations": "node scripts/supabase-remote.mjs migrations",
+    "db:seed": "node scripts/seed-demo.mjs",
+    "test:integration": "vitest run --config vitest.integration.config.mts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.26",
@@ -57,6 +64,7 @@
     "jsdom": "^31.3.0",
     "prettier": "^3.10.3",
     "prettier-plugin-tailwindcss": "^0.8.1",
+    "supabase": "^3.8.0",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^5.1.2"

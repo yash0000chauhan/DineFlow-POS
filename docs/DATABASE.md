@@ -1,108 +1,121 @@
-# DineFlow POS — Database Design
+# DineFlow POS — Database
 
-Supabase Postgres. Migrations live in `supabase/migrations/` and are the source of truth.
-Status: **designed, not yet migrated** (Phase 1 creates the schema).
+Supabase Postgres 17, project `dineflow-pos` (`jkoccqlnzsbrbkpmmtug`). Migrations in
+`supabase/migrations/` are the source of truth; types are generated into `src/types/database.ts`.
+
+**Status:** all tables, RLS policies, helpers and onboarding functions are migrated (Phase 1).
+Order, kitchen, billing and inventory workflow functions are added in their phases (3, 4, 6).
+
+## Migrations
+
+| File                                          | Contents                                                                                                                     |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `20261223160000_core_tenancy.sql`             | `private` schema, enums, `restaurants`, `profiles`, `restaurant_members`, `restaurant_invitations`, `counters`, auth helpers |
+| `20261223160100_business_tables.sql`          | menu, floor, customers, orders, order items, invoices, payments, inventory, stock movements, audit log                       |
+| `20261223160200_functions_and_audit.sql`      | new-user profile trigger, audit trigger, `create_restaurant`, `accept_pending_invitations`                                   |
+| `20261223160300_rls_policies.sql`             | privileges (anon revoked, column-level update grants), RLS on every table, policies                                          |
+| `20261223160400_foreign_key_indexes.sql`      | indexes covering composite tenant foreign keys                                                                               |
+| `20261223160500_profile_email_and_roster.sql` | read-only `profiles.email` synced from `auth.users`, members → profiles FK                                                   |
+
+Apply with `npm run db:push -- --yes` (guarded: refuses unless the CLI link matches `SUPABASE_PROJECT_REF`).
 
 ## Principles
 
-- **Multi-tenant by `restaurant_id`.** Every business table carries `restaurant_id`; RLS restricts rows to members of that restaurant.
+- **Multi-tenant by `restaurant_id`.** Every business row carries it; RLS restricts rows to active members.
+- **Tenant-safe references.** Children reference parents through composite `(id, restaurant_id)` foreign keys, so a row can never point at another restaurant's data even if application code is wrong (verified by an integration test).
 - **Money in integer minor units** (`bigint` paise); rates in basis points (`integer`, 500 = 5%).
-- **Snapshots for history.** Order items and invoices copy names, prices and tax rates at the time of sale, so menu edits never rewrite past bills.
-- **Append-only financial records.** Invoices are voided, never deleted; payments are never updated or deleted.
-- **Atomic workflows in Postgres functions** (RPC) for anything touching more than one row or money.
-- `id uuid primary key default gen_random_uuid()`, `created_at timestamptz default now()`, `updated_at` maintained by trigger.
+- **Snapshots for history.** Order items and invoices copy names, prices and rates at the time of sale.
+- **Append-only financial records.** Clients have no insert/update/delete privilege on `invoices`, `payments`, `counters` or `audit_logs`; writes happen only in `SECURITY DEFINER` functions.
+- **Atomic workflows in Postgres functions** for anything touching more than one row or money.
 
 ## Enums
 
-| Enum             | Values                                       |
-| ---------------- | -------------------------------------------- |
-| `member_role`    | owner, manager, cashier, waiter, kitchen     |
-| `table_status`   | available, occupied, reserved, cleaning      |
-| `order_type`     | dine_in, takeaway, delivery                  |
-| `order_status`   | open, billed, paid, cancelled                |
-| `kitchen_status` | pending, preparing, ready, served, cancelled |
-| `invoice_status` | issued, void                                 |
-| `payment_method` | cash, card, upi, other                       |
+| Enum                    | Values                                       |
+| ----------------------- | -------------------------------------------- |
+| `member_role`           | owner, manager, cashier, waiter, kitchen     |
+| `table_status`          | available, occupied, reserved, cleaning      |
+| `order_type`            | dine_in, takeaway, delivery                  |
+| `order_status`          | open, billed, paid, cancelled                |
+| `kitchen_status`        | pending, preparing, ready, served, cancelled |
+| `invoice_status`        | issued, void                                 |
+| `payment_method`        | cash, card, upi, other                       |
+| `counter_kind`          | order, invoice, kot                          |
+| `stock_movement_reason` | purchase, usage, wastage, adjustment         |
 
 ## Tables
 
-### Tenancy & people
+| Table                    | Key columns and constraints                                                                                                                                                                |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `restaurants`            | name, legal_name, gstin (GSTIN regex), phone, email, address, currency (ISO), timezone, tax_rate_bps, service_charge_bps, invoice_prefix (`^[A-Z0-9-]{1,10}$`), receipt_footer, created_by |
+| `profiles`               | id → auth.users, full_name, phone, email (synced from auth, not client-writable)                                                                                                           |
+| `restaurant_members`     | restaurant_id, user_id → profiles, role, is_active · unique(restaurant_id, user_id)                                                                                                        |
+| `restaurant_invitations` | restaurant_id, email (lower-case), role ≠ owner, invited_by, accepted_at/by                                                                                                                |
+| `counters`               | (restaurant_id, kind) → last_value; gapless numbering under row lock                                                                                                                       |
+| `menu_categories`        | name unique per restaurant, sort_order, is_active                                                                                                                                          |
+| `menu_items`             | category (composite FK), name, price 0–₹10,00,000, is_veg, is_available, sku unique per restaurant                                                                                         |
+| `dining_tables`          | label unique per restaurant, area, capacity 1–50, status, is_active                                                                                                                        |
+| `customers`              | name, phone unique per restaurant, email, notes                                                                                                                                            |
+| `orders`                 | order_number unique per restaurant, type, status, table/customer (composite FKs), guests, cancel_reason required when cancelled                                                            |
+| `order_items`            | item_name/unit_price snapshot, quantity 1–999, kitchen_status, kot_number, sent/ready/served timestamps                                                                                    |
+| `invoices`               | invoice_number + sequence unique per restaurant, `total = subtotal − discount + service_charge + tax`, rate snapshots, one issued invoice per order, void requires reason                  |
+| `payments`               | invoice (composite FK), method, amount > 0, tendered (cash only, ≥ amount), reference                                                                                                      |
+| `inventory_items`        | name unique per restaurant, unit, quantity_on_hand ≥ 0, reorder_level                                                                                                                      |
+| `stock_movements`        | item (composite FK), delta ≠ 0, reason, note                                                                                                                                               |
+| `audit_logs`             | restaurant, actor, action (`table.op`), entity, metadata (field-level diff for updates)                                                                                                    |
 
-| Table                    | Key columns                                                                                                                                        |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `restaurants`            | name, legal_name, gstin, address, phone, email, currency (default INR), timezone, tax_rate_bps, service_charge_bps, invoice_prefix, receipt_footer |
-| `profiles`               | id → auth.users, full_name, phone                                                                                                                  |
-| `restaurant_members`     | restaurant_id, user_id, role, is_active · unique(restaurant_id, user_id)                                                                           |
-| `restaurant_invitations` | restaurant_id, email, role, invited_by, accepted_at · unique(restaurant_id, email)                                                                 |
+## Authorization helpers (`private` schema, not exposed over the API)
 
-Staff onboarding without a service-role key: an owner/manager creates an invitation; when that person signs up or logs in, `accept_pending_invitations()` links them as a member.
+`SECURITY DEFINER`, `search_path = ''`, and each answers only about the calling user:
 
-### Menu & floor
-
-| Table             | Key columns                                                                                 |
-| ----------------- | ------------------------------------------------------------------------------------------- |
-| `menu_categories` | restaurant_id, name, sort_order, is_active                                                  |
-| `menu_items`      | restaurant_id, category_id, name, description, price, is_veg, is_available, sku, sort_order |
-| `dining_tables`   | restaurant_id, label, area, capacity, status, sort_order · unique(restaurant_id, label)     |
-
-### Orders & kitchen
-
-| Table         | Key columns                                                                                                                                  |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `orders`      | restaurant_id, order_number (per-restaurant sequence), type, status, table_id?, customer_id?, guests, notes, created_by, closed_at           |
-| `order_items` | restaurant_id, order_id, menu_item_id, item_name (snapshot), unit_price (snapshot), quantity > 0, notes, kitchen_status, kot_number, sent_at |
-
-The kitchen display reads `order_items` where `kitchen_status in (pending, preparing, ready)` via Supabase Realtime.
-
-### Billing
-
-| Table      | Key columns                                                                                                                                                                                                                                      |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `invoices` | restaurant_id, order_id (unique where status = issued), invoice_number (unique per restaurant), subtotal, discount, service_charge, tax, total, status, issued_by, issued_at, void_reason, voided_by, snapshot jsonb (lines + restaurant header) |
-| `payments` | restaurant_id, invoice_id, method, amount > 0, reference, received_by, created_at                                                                                                                                                                |
-| `counters` | restaurant_id, kind (order / invoice), last_value — gapless numbering, row-locked inside functions                                                                                                                                               |
-
-### P1 modules
-
-| Table             | Key columns                                                                                           |
-| ----------------- | ----------------------------------------------------------------------------------------------------- |
-| `customers`       | restaurant_id, name, phone, email, notes · unique(restaurant_id, phone)                               |
-| `inventory_items` | restaurant_id, name, unit, quantity_on_hand numeric, reorder_level                                    |
-| `stock_movements` | restaurant_id, inventory_item_id, delta, reason (purchase / usage / wastage / adjustment), created_by |
-| `audit_logs`      | restaurant_id, actor_id, action, entity_type, entity_id, metadata jsonb, created_at — insert-only     |
+- `private.is_member(restaurant_id)` — active membership for `auth.uid()`.
+- `private.has_role(restaurant_id, roles member_role[])`.
+- `private.shares_restaurant(user_id)` — caller and user belong to a common restaurant.
 
 ## Row Level Security
 
-Helper functions (`security definer`, `search_path = ''`):
+| Data                                                        | Read                    | Write (directly through the API)                                       |
+| ----------------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------- |
+| restaurants                                                 | members                 | update: owner, manager (only settings columns are granted)             |
+| profiles                                                    | self + co-workers       | update own full_name/phone                                             |
+| restaurant_members                                          | members                 | owners update/remove _other_ members (role, is_active only)            |
+| restaurant_invitations                                      | owner, manager          | owner/manager create and revoke; only owners may invite managers       |
+| counters                                                    | —                       | — (functions only)                                                     |
+| menu_categories, menu_items, dining_tables, inventory_items | members                 | owner, manager                                                         |
+| customers                                                   | members                 | create/update: owner, manager, cashier, waiter; delete: owner, manager |
+| orders, order_items, stock_movements                        | members                 | — (workflow functions, Phases 3 and 6)                                 |
+| invoices, payments                                          | owner, manager, cashier | — (billing functions, Phase 4)                                         |
+| audit_logs                                                  | owner, manager          | — (triggers only)                                                      |
 
-- `is_member(restaurant_id)` — active membership for `auth.uid()`.
-- `has_role(restaurant_id, roles member_role[])`.
-
-| Data                   | Read                    | Write                                                                            |
-| ---------------------- | ----------------------- | -------------------------------------------------------------------------------- |
-| restaurants / settings | members                 | owner, manager                                                                   |
-| members, invitations   | owner, manager          | owner (manager can invite non-owner roles)                                       |
-| menu, tables           | members                 | owner, manager (waiter/cashier may update table status)                          |
-| orders, order_items    | members                 | owner, manager, cashier, waiter; kitchen updates `kitchen_status` only (via RPC) |
-| invoices, payments     | owner, manager, cashier | via RPC only; no direct insert/update/delete                                     |
-| inventory              | members                 | owner, manager                                                                   |
-| audit_logs             | owner, manager          | insert via RPC/trigger only                                                      |
+`anon` has no table privileges at all. RLS policies mirror `src/lib/auth/permissions.ts`.
 
 ## Functions (RPC)
 
-| Function                                                | Purpose                                                                                     |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `create_restaurant(name, …)`                            | Onboarding: creates restaurant + counters, makes caller owner                               |
-| `accept_pending_invitations()`                          | Links signed-in user to restaurants that invited their email                                |
-| `place_order(…)` / `add_order_items(…)`                 | Validates items are available, snapshots price, occupies the table                          |
-| `send_to_kitchen(order_id)`                             | Assigns next KOT number to pending unsent items                                             |
-| `set_kitchen_status(item_id, status)`                   | Enforces valid transitions (pending → preparing → ready → served)                           |
-| `issue_invoice(order_id, discount)`                     | Computes totals server-side, allocates invoice number, snapshots lines, sets order `billed` |
-| `record_payment(invoice_id, method, amount, reference)` | Rejects overpayment; when fully paid marks order `paid` and frees the table                 |
-| `void_invoice(invoice_id, reason)`                      | Owner/manager only, writes audit log, reopens order                                         |
+| Function                                                                     | Status  | Purpose                                                                                       |
+| ---------------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------- |
+| `create_restaurant(name, phone, address, gstin, tax_rate_bps, currency)`     | Done    | Atomically creates restaurant, owner membership and counters; max 10 owned restaurants        |
+| `accept_pending_invitations()`                                               | Done    | Links the caller (verified email only) to restaurants that invited them; called after sign-in |
+| `place_order` / `add_order_items` / `send_to_kitchen` / `set_kitchen_status` | Phase 3 | Order and kitchen workflow                                                                    |
+| `issue_invoice` / `record_payment` / `void_invoice`                          | Phase 4 | Billing, server-computed totals mirroring `src/lib/money.ts`                                  |
 
-The TypeScript `calculateBill` in `src/lib/money.ts` mirrors `issue_invoice` for live previews; the database result is authoritative, and a parity test guards drift.
+## Triggers
 
-## Indexes
+| Trigger                                                                         | Effect                                                     |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `on_auth_user_created`                                                          | creates `profiles` row (name from sign-up metadata, email) |
+| `on_auth_user_email_updated`                                                    | keeps `profiles.email` in sync                             |
+| `*_set_updated_at`                                                              | maintains `updated_at`                                     |
+| `restaurants_audit`, `restaurant_members_audit`, `restaurant_invitations_audit` | write `audit_logs` with actor and field-level diff         |
 
-`(restaurant_id, created_at desc)` on orders, invoices, payments, audit_logs; `(restaurant_id, kitchen_status)` on order_items; `(restaurant_id, category_id, sort_order)` on menu_items.
+## Demo data
+
+`npm run db:seed` runs `supabase/seed/demo_seed.sql` (idempotent: fixed ids, `ON CONFLICT`, never
+deletes). It creates Spice Route Bistro (8 categories, 40 items, 13 tables, 5 customers, 11 inventory
+items, 5 staff accounts), Coastal Curry House as a second tenant, and a QA account with no restaurant
+for the onboarding test. Demo passwords come from `DEMO_PASSWORD` in `.env.local` (never committed).
+
+## Advisor status (`npm run db:advisors`)
+
+Remaining findings are intentional: the two onboarding RPCs are callable by signed-in users by
+design (they check `auth.uid()` internally); `counters` has RLS with no policies (functions only);
+foreign keys to `auth.users` (`created_by`, …) are unindexed because users are rarely deleted.
+`auth_leaked_password_protection` is a dashboard setting (see PROGRESS.md).
