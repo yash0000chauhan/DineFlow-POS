@@ -19,12 +19,19 @@ describe("module registry", () => {
     }
   });
 
-  it("shows the menu to every role and settings only to owners and managers", () => {
+  it("gives each role only the finished modules it may use", () => {
     const keysFor = (role: (typeof ROLES)[number]) => navigationFor(role).map((m) => m.key);
-    expect(keysFor("owner")).toEqual(["dashboard", "menu", "settings"]);
-    expect(keysFor("manager")).toEqual(["dashboard", "menu", "settings"]);
-    expect(keysFor("cashier")).toEqual(["dashboard", "menu"]);
-    expect(keysFor("waiter")).toEqual(["dashboard", "menu"]);
-    expect(keysFor("kitchen")).toEqual(["dashboard", "menu"]);
+    expect(keysFor("owner")).toEqual(["dashboard", "pos", "tables", "orders", "menu", "settings"]);
+    expect(keysFor("manager")).toEqual([
+      "dashboard",
+      "pos",
+      "tables",
+      "orders",
+      "menu",
+      "settings",
+    ]);
+    expect(keysFor("cashier")).toEqual(["dashboard", "pos", "tables", "orders", "menu"]);
+    expect(keysFor("waiter")).toEqual(["dashboard", "pos", "tables", "orders", "menu"]);
+    expect(keysFor("kitchen")).toEqual(["dashboard", "orders", "menu"]);
   });
 });

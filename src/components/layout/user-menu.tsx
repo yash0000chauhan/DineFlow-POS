@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { signOut } from "@/features/auth/actions";
 import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
+import { clearCartStorage } from "@/stores/cart-store";
 
 function initials(name: string | null, email: string | null) {
   const source = name?.trim() || email || "?";
@@ -70,6 +71,7 @@ export function UserMenu({
           disabled={pending}
           onSelect={(event) => {
             event.preventDefault();
+            clearCartStorage();
             startTransition(() => signOut());
           }}
         >

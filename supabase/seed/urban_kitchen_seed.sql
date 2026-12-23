@@ -389,8 +389,12 @@ begin
     update public.dining_tables set status = 'occupied' where id = v_table_id;
   end loop;
 
-  update public.dining_tables set status = 'reserved' where restaurant_id = v_rid and label = 'PR1';
-  update public.dining_tables set status = 'cleaning' where restaurant_id = v_rid and label = 'M8';
+  update public.orders o
+  set subtotal = coalesce((
+    select sum(oi.quantity * oi.unit_price) from public.order_items oi
+    where oi.order_id = o.id and oi.kitchen_status <> 'cancelled'
+  ), 0)
+  where o.restaurant_id = v_rid;
 
   update public.counters set last_value = v_order_no where restaurant_id = v_rid and kind = 'order';
   update public.counters set last_value = v_invoice_no where restaurant_id = v_rid and kind = 'invoice';

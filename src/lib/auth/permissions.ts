@@ -27,6 +27,8 @@ const MATRIX = {
   "tables:manage": ["owner", "manager"],
   "pos:use": ["owner", "manager", "cashier", "waiter"],
   "orders:view": ["owner", "manager", "cashier", "waiter", "kitchen"],
+  "orders:amounts": ["owner", "manager", "cashier", "waiter"],
+  "orders:void_sent": ["owner", "manager"],
   "kitchen:view": ["owner", "manager", "kitchen"],
   "billing:manage": ["owner", "manager", "cashier"],
   "invoices:view": ["owner", "manager", "cashier"],

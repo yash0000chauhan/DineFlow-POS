@@ -12,6 +12,7 @@ const ACCOUNTS: DemoAccount[] = [
   "urbanOwner",
   "urbanWaiter",
   "urbanKitchen",
+  "onboarding",
 ];
 
 for (const account of ACCOUNTS) {

@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { switchRestaurant } from "@/features/auth/actions";
 import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
+import { clearCartStorage } from "@/stores/cart-store";
 
 type Option = { restaurantId: string; restaurantName: string; role: Role };
 
@@ -33,6 +34,7 @@ export function RestaurantSwitcher({ activeId, options }: { activeId: string; op
         toast.error(result.error);
         return;
       }
+      clearCartStorage();
       toast.success(`Switched to ${result.data.name}`);
       router.refresh();
     });

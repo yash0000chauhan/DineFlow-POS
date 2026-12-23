@@ -3,8 +3,8 @@
 Supabase Postgres 17, project `dineflow-pos` (`jkoccqlnzsbrbkpmmtug`). Migrations in
 `supabase/migrations/` are the source of truth; types are generated into `src/types/database.ts`.
 
-**Status:** all tables, RLS, helpers, onboarding (Phase 1), menu images, archiving and dashboard analytics (Phase 2) are migrated.
-Order, kitchen, billing and inventory workflow functions are added in their phases (3, 4, 6).
+**Status:** all tables, RLS, helpers, onboarding (Phase 1), menu images, archiving and dashboard analytics (Phase 2), and order/table workflows (Phase 3) are migrated.
+Kitchen display, billing and inventory workflow functions are added in their phases (4, 6).
 
 ## Migrations
 
@@ -18,6 +18,8 @@ Order, kitchen, billing and inventory workflow functions are added in their phas
 | `20261223160500_profile_email_and_roster.sql`      | read-only `profiles.email` synced from `auth.users`, members → profiles FK                                                                                          |
 | `20261223180000_menu_management_and_dashboard.sql` | trigger-function EXECUTE revoked; `menu_items.image_url`/`archived_at`; menu column grants and audit triggers; `menu-images` bucket + policies; `dashboard_metrics` |
 | `20261223190000_menu_images_select_policy.sql`     | SELECT policy on menu images (required for deletes)                                                                                                                 |
+| `20261224000000_pos_orders_tables.sql`             | order columns (held, request id, subtotal, customer snapshot), one active order per table, table status from orders, table grants/guard/audit, order RPCs           |
+| `20261224000100_save_order_defaults.sql`           | `save_order` parameter defaults and `type_required` error                                                                                                           |
 
 Apply with `npm run db:push -- --yes` (guarded: refuses unless the CLI link matches `SUPABASE_PROJECT_REF`).
 
@@ -46,24 +48,24 @@ Apply with `npm run db:push -- --yes` (guarded: refuses unless the CLI link matc
 
 ## Tables
 
-| Table                    | Key columns and constraints                                                                                                                                                                |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `restaurants`            | name, legal_name, gstin (GSTIN regex), phone, email, address, currency (ISO), timezone, tax_rate_bps, service_charge_bps, invoice_prefix (`^[A-Z0-9-]{1,10}$`), receipt_footer, created_by |
-| `profiles`               | id → auth.users, full_name, phone, email (synced from auth, not client-writable)                                                                                                           |
-| `restaurant_members`     | restaurant_id, user_id → profiles, role, is_active · unique(restaurant_id, user_id)                                                                                                        |
-| `restaurant_invitations` | restaurant_id, email (lower-case), role ≠ owner, invited_by, accepted_at/by                                                                                                                |
-| `counters`               | (restaurant_id, kind) → last_value; gapless numbering under row lock                                                                                                                       |
-| `menu_categories`        | name unique per restaurant, sort_order, is_active                                                                                                                                          |
-| `menu_items`             | category (composite FK), name, price 0–₹10,00,000, is_veg, is_available, sku unique per restaurant                                                                                         |
-| `dining_tables`          | label unique per restaurant, area, capacity 1–50, status, is_active                                                                                                                        |
-| `customers`              | name, phone unique per restaurant, email, notes                                                                                                                                            |
-| `orders`                 | order_number unique per restaurant, type, status, table/customer (composite FKs), guests, cancel_reason required when cancelled                                                            |
-| `order_items`            | item_name/unit_price snapshot, quantity 1–999, kitchen_status, kot_number, sent/ready/served timestamps                                                                                    |
-| `invoices`               | invoice_number + sequence unique per restaurant, `total = subtotal − discount + service_charge + tax`, rate snapshots, one issued invoice per order, void requires reason                  |
-| `payments`               | invoice (composite FK), method, amount > 0, tendered (cash only, ≥ amount), reference                                                                                                      |
-| `inventory_items`        | name unique per restaurant, unit, quantity_on_hand ≥ 0, reorder_level                                                                                                                      |
-| `stock_movements`        | item (composite FK), delta ≠ 0, reason, note                                                                                                                                               |
-| `audit_logs`             | restaurant, actor, action (`table.op`), entity, metadata (field-level diff for updates)                                                                                                    |
+| Table                    | Key columns and constraints                                                                                                                                                                                                                                              |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `restaurants`            | name, legal_name, gstin (GSTIN regex), phone, email, address, currency (ISO), timezone, tax_rate_bps, service_charge_bps, invoice_prefix (`^[A-Z0-9-]{1,10}$`), receipt_footer, created_by                                                                               |
+| `profiles`               | id → auth.users, full_name, phone, email (synced from auth, not client-writable)                                                                                                                                                                                         |
+| `restaurant_members`     | restaurant_id, user_id → profiles, role, is_active · unique(restaurant_id, user_id)                                                                                                                                                                                      |
+| `restaurant_invitations` | restaurant_id, email (lower-case), role ≠ owner, invited_by, accepted_at/by                                                                                                                                                                                              |
+| `counters`               | (restaurant_id, kind) → last_value; gapless numbering under row lock                                                                                                                                                                                                     |
+| `menu_categories`        | name unique per restaurant, sort_order, is_active                                                                                                                                                                                                                        |
+| `menu_items`             | category (composite FK), name, price 0–₹10,00,000, is_veg, is_available, sku unique per restaurant                                                                                                                                                                       |
+| `dining_tables`          | label unique per restaurant, area, capacity 1–50, status (maintained by order functions), is_active (cannot deactivate while occupied)                                                                                                                                   |
+| `customers`              | name, phone unique per restaurant, email, notes                                                                                                                                                                                                                          |
+| `orders`                 | order_number unique per restaurant, type, status, table/customer (composite FKs), guests, subtotal, held_at, client_request_id (unique per restaurant), customer snapshot; dine-in needs a table; one open/billed order per table; cancel_reason required when cancelled |
+| `order_items`            | item_name/unit_price snapshot, quantity 1–999, kitchen_status, kot_number, sent/ready/served timestamps                                                                                                                                                                  |
+| `invoices`               | invoice_number + sequence unique per restaurant, `total = subtotal − discount + service_charge + tax`, rate snapshots, one issued invoice per order, void requires reason                                                                                                |
+| `payments`               | invoice (composite FK), method, amount > 0, tendered (cash only, ≥ amount), reference                                                                                                                                                                                    |
+| `inventory_items`        | name unique per restaurant, unit, quantity_on_hand ≥ 0, reorder_level                                                                                                                                                                                                    |
+| `stock_movements`        | item (composite FK), delta ≠ 0, reason, note                                                                                                                                                                                                                             |
+| `audit_logs`             | restaurant, actor, action (`table.op`), entity, metadata (field-level diff for updates)                                                                                                                                                                                  |
 
 ## Authorization helpers (`private` schema, not exposed over the API)
 
@@ -84,7 +86,7 @@ Apply with `npm run db:push -- --yes` (guarded: refuses unless the CLI link matc
 | counters                                                    | —                       | — (functions only)                                                     |
 | menu_categories, menu_items, dining_tables, inventory_items | members                 | owner, manager                                                         |
 | customers                                                   | members                 | create/update: owner, manager, cashier, waiter; delete: owner, manager |
-| orders, order_items, stock_movements                        | members                 | — (workflow functions, Phases 3 and 6)                                 |
+| orders, order_items, stock_movements                        | members                 | — (order functions below; stock functions in Phase 6)                  |
 | invoices, payments                                          | owner, manager, cashier | — (billing functions, Phase 4)                                         |
 | audit_logs                                                  | owner, manager          | — (triggers only)                                                      |
 
@@ -100,13 +102,15 @@ also sniffs file bytes before uploading.
 
 ## Functions (RPC)
 
-| Function                                                                     | Status  | Purpose                                                                                                                                                                                                                                                                               |
-| ---------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `create_restaurant(name, phone, address, gstin, tax_rate_bps, currency)`     | Done    | Atomically creates restaurant, owner membership and counters; max 10 owned restaurants                                                                                                                                                                                                |
-| `dashboard_metrics(restaurant_id, range)`                                    | Done    | `SECURITY INVOKER` analytics in the restaurant time zone (`today`, `yesterday`, `7d`, `30d`): revenue, invoices, AOV, completed/open orders, occupancy, trend, top items, payment methods, recent orders. Finance fields are null unless owner/manager/cashier; non-members get 42501 |
-| `accept_pending_invitations()`                                               | Done    | Links the caller (verified email only) to restaurants that invited them; called after sign-in                                                                                                                                                                                         |
-| `place_order` / `add_order_items` / `send_to_kitchen` / `set_kitchen_status` | Phase 3 | Order and kitchen workflow                                                                                                                                                                                                                                                            |
-| `issue_invoice` / `record_payment` / `void_invoice`                          | Phase 4 | Billing, server-computed totals mirroring `src/lib/money.ts`                                                                                                                                                                                                                          |
+| Function                                                                                           | Status  | Purpose                                                                                                                                                                                                                                                                               |
+| -------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `create_restaurant(name, phone, address, gstin, tax_rate_bps, currency)`                           | Done    | Atomically creates restaurant, owner membership and counters; max 10 owned restaurants                                                                                                                                                                                                |
+| `dashboard_metrics(restaurant_id, range)`                                                          | Done    | `SECURITY INVOKER` analytics in the restaurant time zone (`today`, `yesterday`, `7d`, `30d`): revenue, invoices, AOV, completed/open orders, occupancy, trend, top items, payment methods, recent orders. Finance fields are null unless owner/manager/cashier; non-members get 42501 |
+| `accept_pending_invitations()`                                                                     | Done    | Links the caller (verified email only) to restaurants that invited them; called after sign-in                                                                                                                                                                                         |
+| `save_order(restaurant, order?, request_id, type, table, guests, customer…, notes, lines, action)` | Done    | Create or update an open order (`save` / `hold` / `send`): prices from the menu, gapless numbering, idempotent per request id, table lock, one active order per table, KOT for new lines only. Errors are stable codes (`table_occupied`, `item_unavailable`, `order_finalized`, …)   |
+| `send_order_to_kitchen(order)` / `cancel_order(order, reason)` / `cancel_order_item(item, reason)` | Done    | Ticket unsent lines; cancel with reason (owner/manager once food is in the kitchen), frees the table; void a sent line (owner/manager). Audited                                                                                                                                       |
+| `set_kitchen_status`                                                                               | Phase 4 | Kitchen display transitions                                                                                                                                                                                                                                                           |
+| `issue_invoice` / `record_payment` / `void_invoice`                                                | Phase 4 | Billing, server-computed totals mirroring `src/lib/money.ts`                                                                                                                                                                                                                          |
 
 ## Triggers
 
@@ -128,7 +132,7 @@ for the onboarding test. Demo passwords come from `DEMO_PASSWORD` in `.env.local
 
 ## Advisor status (`npm run db:advisors`)
 
-Remaining findings are intentional: the two onboarding RPCs are callable by signed-in users by
+Remaining findings are intentional: the onboarding and order RPCs are callable by signed-in users by
 design (they check `auth.uid()` internally); `counters` has RLS with no policies (functions only);
 foreign keys to `auth.users` (`created_by`, …) are unindexed because users are rarely deleted.
 `auth_leaked_password_protection` is a dashboard setting (see PROGRESS.md).

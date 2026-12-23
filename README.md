@@ -3,9 +3,9 @@
 Restaurant billing and management software: point of sale, table management, kitchen display,
 billing with payment recording, invoices, menu management, reports and settings.
 
-> **Status:** Phase 2 complete — authentication, onboarding, roles, settings, analytics dashboard
-> and menu management. POS, tables, kitchen and billing follow — see
-> [`docs/PROGRESS.md`](docs/PROGRESS.md).
+> **Status:** Phase 3 complete — authentication, onboarding, roles, settings, analytics dashboard,
+> menu management, POS with cart, table management and orders. Kitchen display and billing
+> follow — see [`docs/PROGRESS.md`](docs/PROGRESS.md) and [`docs/HANDOVER.md`](docs/HANDOVER.md).
 
 ## Tech stack
 

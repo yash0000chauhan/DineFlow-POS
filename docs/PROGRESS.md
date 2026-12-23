@@ -233,6 +233,84 @@ except test artifacts the tests themselves created (two test image uploads, see 
 - Menu E2E data accumulates (archived) in the dedicated QA restaurant only.
 - `auth_leaked_password_protection` still requires enabling in the Supabase dashboard.
 
-## Phase 3 — POS, Tables, Orders & Kitchen ⏳ next
+## Phase 3 — POS, Cart, Tables and Orders ✅ (2026-12-24)
+
+Target: `jkoccqlnzsbrbkpmmtug` only, via guarded scripts / explicit `--remote`. No data deleted;
+demo data preserved (4 live Urban Kitchen orders, prices, history). Handover: `docs/HANDOVER.md`.
+
+### Delivered
+
+- **POS** (`/pos`): menu with search, category chips, photos, veg marks and sold-out state; cart
+  with order type (dine-in / takeaway / delivery), table picker, guests, customer details where
+  the type needs them, quantity steppers (1–99), line notes, remove, clear with confirmation,
+  subtotal, estimated GST and total. Actions: **Send to kitchen**, **Save**, **Hold**. Resuming an
+  order shows lines already in the kitchen (read-only) separately from new lines. Mobile: a
+  "View order" bar opens the cart as a bottom sheet. Billing/checkout is not exposed.
+- **Cart persistence:** Zustand + `sessionStorage`, owned by `userId:restaurantId`; cleared on
+  sign-out and restaurant switch; prices in the cart are display-only.
+- **Tables** (`/tables`): floor grouped by area with capacity, live status derived from active
+  orders, order number, item count, value (roles with `orders:amounts`), held badge, start/open
+  order. Owners/managers create, edit, deactivate and restore; duplicate names and deactivating an
+  occupied table are rejected. Search, area and status filters.
+- **Orders** (`/orders`, `/orders/[id]`): list with number, type, table, staff, time, status,
+  payment status and amount (permission-gated), search, date/status/type filters in the URL,
+  pagination. Detail page with lines, kitchen state and KOT numbers, details, estimated bill,
+  cancel reason; actions: resume in POS, send to kitchen, cancel with reason, void a sent line
+  (owner/manager). Paid/cancelled orders are read-only.
+- **Server-authoritative writes:** `save_order` prices every line from `menu_items`, numbers
+  orders gaplessly, is idempotent per `client_request_id`, locks the table and enforces one active
+  order per table (unique partial index); only new lines get KOT numbers. Cancelling food already in
+  the kitchen needs an owner/manager. Cancellations and voids are audited.
+- **Kitchen role:** sees orders and kitchen state without amounts, payment state or actions.
+
+### Database changes
+
+- `20261224000000_pos_orders_tables.sql`: order columns (`held_at`, `client_request_id`,
+  `subtotal`, customer snapshot), dine-in/delivery constraints, one-active-order-per-table index,
+  table status derived from orders (removed seeded reserved/cleaning states), column-level grants
+  on `dining_tables`, occupied-table deactivation guard, table audit trigger, `save_order`,
+  `send_order_to_kitchen`, `cancel_order`, `cancel_order_item`.
+- `20261224000100_save_order_defaults.sql`: parameter defaults (PostgREST omits undefined args)
+  and an explicit `type_required` error.
+- Seed: Urban Kitchen seed no longer sets fake reserved/cleaning tables; recomputes subtotals.
+
+### Verification (executed 2026-12-24)
+
+| Check                      | Result                                                                                                                                                                                                                                                                                                                                                           |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `db:push`                  | 2 migrations applied; local = remote (10/10)                                                                                                                                                                                                                                                                                                                     |
+| format, typecheck, lint    | clean                                                                                                                                                                                                                                                                                                                                                            |
+| `npm test`                 | 14 files, 122 tests passed                                                                                                                                                                                                                                                                                                                                       |
+| `npm run build`            | pass (`/pos`, `/tables`, `/orders`, `/orders/[id]` dynamic)                                                                                                                                                                                                                                                                                                      |
+| `npm run test:integration` | 4 files, 54 tests passed (19 new: DB pricing, type rules, quantities, unavailable/foreign items, idempotent retry, concurrent same-table requests, KOT only for new lines, hold/resume, cancel + audit, paid orders immutable, manager-only cancel, kitchen/cross-tenant denial, direct writes denied, occupied-table guard, price history, dashboard occupancy) |
+| `npm run test:e2e`         | 97 passed, 8 skipped by design (data-creating workflows run on desktop only); 16 new Phase 3 tests: POS cart, dine-in/takeaway/delivery, hold/resume, send, cancel, kitchen view, finalized orders, filters/pagination, mobile sheet, table management, waiter read-only                                                                                         |
+| Visual review              | POS, cart sheet, tables, orders, order detail at 1440 / 1024 / 390 px; no console errors; no horizontal overflow (asserted for `/pos`, `/tables`, `/orders`)                                                                                                                                                                                                     |
+| Post-test data             | Urban Kitchen: 4 open orders, 4 occupied tables, Paneer Tikka ₹329; QA restaurant: 0 active orders                                                                                                                                                                                                                                                               |
+| `db:advisors`              | No errors. Warnings: signed-in users can execute the order RPCs (intentional; each checks membership and role) and `auth_leaked_password_protection`                                                                                                                                                                                                             |
+
+### Bugs found and fixed during verification
+
+- Historical delivery orders violated the new delivery-details check (the backfill re-validates
+  rows); the check now applies to POS-created orders only. The failed pushes rolled back cleanly.
+- `save_order` was not found via PostgREST when optional arguments were omitted (PGRST202): added
+  parameter defaults.
+- Desktop validation errors opened the mobile cart sheet; the sheet now opens only below `lg`.
+- Mobile POS overflowed horizontally (category chips widened the grid cell); the responsive test
+  was strengthened because mobile Chrome had hidden the overflow by resizing the layout viewport.
+- Order detail labelled lines waiting in the kitchen as "Not sent"; the Void column was clipped at
+  390 px.
+- Test-only: hooks in the mobile project cancelled desktop orders mid-test; cart helper clicked
+  before the persisted cart hydrated; navigation expectations updated for the new modules.
+
+### Known limitations
+
+- Order type and table cannot be changed after an order is created (cancel and re-create).
+- No kitchen display yet: kitchen status beyond "Waiting" is not advanced in the UI (Phase 4).
+- Billing, invoices and payments are not exposed; orders stay open until checkout exists.
+- The four seeded live orders remain open.
+- E2E data accumulates in the QA restaurant only (cancelled orders, deactivated `E…` tables).
+- `auth_leaked_password_protection` still requires enabling in the Supabase dashboard.
+
+## Phase 4 — Billing, Payments, Invoices and Kitchen Display ⏳ next
 
 See `docs/IMPLEMENTATION_PLAN.md`.

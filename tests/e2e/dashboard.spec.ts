@@ -73,7 +73,14 @@ test.describe("owner dashboard (The Urban Kitchen)", () => {
   test("navigation lists only finished modules", async ({ page }) => {
     await page.goto("/dashboard");
     const nav = await mainNav(page);
-    await expect(nav.getByRole("link")).toHaveText(["Dashboard", "Menu", "Settings"]);
+    await expect(nav.getByRole("link")).toHaveText([
+      "Dashboard",
+      "Point of Sale",
+      "Tables",
+      "Orders",
+      "Menu",
+      "Settings",
+    ]);
   });
 
   test("signed-in users see the not-found page for unknown routes", async ({ page }) => {

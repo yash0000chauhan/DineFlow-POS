@@ -483,16 +483,22 @@ export type Database = {
       orders: {
         Row: {
           cancel_reason: string | null;
+          client_request_id: string | null;
           closed_at: string | null;
           created_at: string;
           created_by: string | null;
           customer_id: string | null;
+          customer_name: string | null;
+          customer_phone: string | null;
+          delivery_address: string | null;
           guests: number | null;
+          held_at: string | null;
           id: string;
           notes: string | null;
           order_number: number;
           restaurant_id: string;
           status: Database["public"]["Enums"]["order_status"];
+          subtotal: number;
           table_id: string | null;
           type: Database["public"]["Enums"]["order_type"];
           updated_at: string;
@@ -500,32 +506,44 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           cancel_reason?: string | null;
+          client_request_id?: string | null;
           closed_at?: string | null;
           created_at?: string;
           created_by?: string | null;
           customer_id?: string | null;
+          customer_name?: string | null;
+          customer_phone?: string | null;
+          delivery_address?: string | null;
           guests?: number | null;
+          held_at?: string | null;
           id?: string;
           notes?: string | null;
           order_number: number;
           restaurant_id: string;
           status?: Database["public"]["Enums"]["order_status"];
+          subtotal?: number;
           table_id?: string | null;
           type?: Database["public"]["Enums"]["order_type"];
           updated_at?: string;
         };
         Update: {
           cancel_reason?: string | null;
+          client_request_id?: string | null;
           closed_at?: string | null;
           created_at?: string;
           created_by?: string | null;
           customer_id?: string | null;
+          customer_name?: string | null;
+          customer_phone?: string | null;
+          delivery_address?: string | null;
           guests?: number | null;
+          held_at?: string | null;
           id?: string;
           notes?: string | null;
           order_number?: number;
           restaurant_id?: string;
           status?: Database["public"]["Enums"]["order_status"];
+          subtotal?: number;
           table_id?: string | null;
           type?: Database["public"]["Enums"]["order_type"];
           updated_at?: string;
@@ -838,6 +856,14 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: number;
       };
+      cancel_order: {
+        Args: { p_order_id: string; p_reason: string };
+        Returns: Json;
+      };
+      cancel_order_item: {
+        Args: { p_item_id: string; p_reason: string };
+        Returns: Json;
+      };
       create_restaurant: {
         Args: {
           p_address?: string;
@@ -853,6 +879,24 @@ export type Database = {
         Args: { p_range?: string; p_restaurant_id: string };
         Returns: Json;
       };
+      save_order: {
+        Args: {
+          p_action?: string;
+          p_client_request_id?: string;
+          p_customer_name?: string;
+          p_customer_phone?: string;
+          p_delivery_address?: string;
+          p_guests?: number;
+          p_lines?: Json;
+          p_notes?: string;
+          p_order_id?: string;
+          p_restaurant_id: string;
+          p_table_id?: string;
+          p_type?: Database["public"]["Enums"]["order_type"];
+        };
+        Returns: Json;
+      };
+      send_order_to_kitchen: { Args: { p_order_id: string }; Returns: Json };
     };
     Enums: {
       counter_kind: "order" | "invoice" | "kot";

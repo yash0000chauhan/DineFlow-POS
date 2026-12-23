@@ -8,7 +8,7 @@ test.describe("kitchen role", () => {
   test("cannot see or open settings", async ({ page }) => {
     await page.goto("/dashboard");
     const nav = await mainNav(page);
-    await expect(nav.getByRole("link")).toHaveText(["Dashboard", "Menu"]);
+    await expect(nav.getByRole("link")).toHaveText(["Dashboard", "Orders", "Menu"]);
     await page.keyboard.press("Escape");
 
     await page.goto("/settings");

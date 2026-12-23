@@ -24,8 +24,10 @@ Tests that change shared data restore it in `finally` blocks and run on one proj
 | E2E-05  | Tenant isolation in the UI (second restaurant sees only its data)                                                           | 1     | Passing |
 | E2E-06  | Menu category + item CRUD, price change, availability, photo upload, archive, search/filters                                | 2     | Passing |
 | E2E-06b | Dashboard: values equal DB, date filter persistence, finance hidden from kitchen, empty states, no overflow at 1440/Pixel 7 | 2     | Passing |
-| E2E-07  | Table CRUD and status change                                                                                                | 3     | Planned |
-| E2E-08  | POS order → kitchen display → ready → served                                                                                | 3     | Planned |
+| E2E-07  | Tables: create, duplicate rejected, edit, search, deactivate/restore; waiter read-only                                      | 3     | Passing |
+| E2E-08  | POS: search/filter, sold-out blocked, cart edit/notes/persistence, dine-in/takeaway/delivery, hold/resume, send, cancel     | 3     | Passing |
+| E2E-08b | Orders: kitchen sees no amounts/actions, paid orders read-only, pagination and type filter, mobile cart sheet               | 3     | Passing |
+| E2E-08c | Kitchen display → ready → served                                                                                            | 4     | Planned |
 | E2E-09  | Issue invoice with discount, split payment, PDF download                                                                    | 4     | Planned |
 | E2E-10  | Dashboard and reports reflect the settled order                                                                             | 5     | Planned |
 
@@ -43,13 +45,22 @@ bounce and can get the project's email sending restricted.
   invoices and counters not writable/readable directly; audit log records changes and is hidden
   from non-managers.
 
+## Order workflow tests (`tests/integration/orders.test.ts`)
+
+DB prices and staff identity, type rules, quantity and availability checks, idempotent retries,
+concurrent requests for one table, KOT only for new lines, hold/resume, cancel with reason and
+audit, finalized orders immutable, manager-only cancel after send, kitchen and cross-tenant denial,
+direct table writes denied, occupied-table guard, price history, dashboard occupancy. Mutating
+tests use the QA restaurant and cancel what they create.
+
 ## Unit coverage
 
 - `src/lib/money.ts`: discount types, rounding, validation.
 - Zod schemas: auth (login, sign-up) and restaurant (onboarding, settings, percent → basis points, GSTIN).
 - Permission matrix and role-filtered navigation.
 - Open-redirect protection (`safeNextPath`).
-- Time-zone-aware greeting.
+- Time-zone-aware greeting and start-of-day.
+- Cart operations and estimates, order input schema, orders URL builder.
 
 ## Manual QA checklist (per phase)
 
