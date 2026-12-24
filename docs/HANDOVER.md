@@ -159,6 +159,11 @@ These full suites were **not** re-run during the independent QA stop.
 No tests were started after the stop request. Running Playwright/Vitest processes: none.
 Port 3100 (QA production server): free. Local `npm run dev` on port 3000 was left running.
 
+## Release acceptance
+
+The 2026-12-24 production acceptance audit is in `docs/RELEASE_ACCEPTANCE.md`.
+Decision: ready for submission, with the documented limitations.
+
 ## Remaining manual actions
 
 - Share the reviewer password separately with the hiring team. Do not put it in git.

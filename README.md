@@ -145,7 +145,8 @@ rotates demo passwords explicitly.
 | `npm run db:advisors`                                      | Supabase security and performance advisors                                       |
 
 Data-changing tests use an isolated QA restaurant; the demo restaurant is only read. Latest
-results: [docs/FINAL_QA_REPORT.md](docs/FINAL_QA_REPORT.md).
+results: [docs/FINAL_QA_REPORT.md](docs/FINAL_QA_REPORT.md) and
+[docs/RELEASE_ACCEPTANCE.md](docs/RELEASE_ACCEPTANCE.md).
 
 ## Deployment
 

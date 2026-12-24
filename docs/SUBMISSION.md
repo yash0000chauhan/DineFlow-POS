@@ -38,8 +38,9 @@ Zod, Zustand, Recharts, jsPDF, Vitest, Playwright, Vercel.
 
 ## Verification
 
-See [FINAL_QA_REPORT.md](FINAL_QA_REPORT.md): unit, database integration, browser (desktop, mobile,
-WebKit) and production smoke tests, migrations, advisors, dependency audit and secret scan.
+See [FINAL_QA_REPORT.md](FINAL_QA_REPORT.md) and [RELEASE_ACCEPTANCE.md](RELEASE_ACCEPTANCE.md):
+unit, database integration, browser (desktop, mobile, WebKit), production smoke and the final
+acceptance audit, plus migrations, advisors, dependency audit and secret scan.
 
 ## Known limitations
 

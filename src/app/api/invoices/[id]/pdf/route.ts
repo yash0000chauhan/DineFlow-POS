@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 const PRIVATE = { "Cache-Control": "private, no-store" };
 
-export async function GET(request: NextRequest, ctx: RouteContext<"/api/invoices/[id]/pdf">) {
+export async function GET(request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const auth = await authorize("invoices:view");
   if (!auth.ok) {
     const status = auth.error.includes("session") ? 401 : 403;

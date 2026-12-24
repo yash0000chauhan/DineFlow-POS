@@ -120,6 +120,13 @@ Auth Site URL is `https://dineflow-pos-ten.vercel.app`. Redirect URLs include
 - Overstated login copy ("GST billing", "instantly"); inconsistent GST/Tax labels.
 - Today's empty dashboard now links to the last 30 days.
 
+## Release acceptance audit (executed 2026-12-24)
+
+See [RELEASE_ACCEPTANCE.md](RELEASE_ACCEPTANCE.md). Production dine-in order #465 settled as
+`INV-000260` for ₹519.75; dashboard, report and CSV increased by the same amount. Kitchen API
+price reads remained denied. GitHub Actions on `6055727` failed because `RouteContext` is
+unavailable until Next.js generates types; the PDF route now types `params` explicitly.
+
 ## Remaining limitations
 
 See README "Known limitations". No known critical or high-severity defects remain open; the
