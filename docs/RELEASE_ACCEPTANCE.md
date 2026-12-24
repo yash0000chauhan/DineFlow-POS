@@ -9,21 +9,22 @@ Supabase project: `jkoccqlnzsbrbkpmmtug` only. Passwords are not recorded here.
 
 The public application loads over HTTPS, reviewer accounts sign in, and a complete QA
 dine-in billing workflow reconciled across checkout, invoice, payment, dashboard, reports,
-PDF and CSV. No P0 or P1 production defect was found. GitHub Actions was failing on a
-typecheck that depended on generated Next.js route types; that is fixed in the follow-up
-commit and must be confirmed green after push.
+PDF and CSV. No P0 or P1 production defect was found. GitHub Actions still fails at
+`npm run build` because the public Supabase variables are not stored as Actions secrets;
+Vercel production builds succeed with those variables set.
 
 ## URLs and commits
 
-| Item                           | Value                                                                    |
-| ------------------------------ | ------------------------------------------------------------------------ |
-| Application                    | https://dineflow-pos-ten.vercel.app                                      |
-| Login                          | https://dineflow-pos-ten.vercel.app/login                                |
-| GitHub                         | https://github.com/yash0000chauhan/DineFlow-POS                          |
-| Branch                         | `main`                                                                   |
-| Commit at audit start          | `6055727` (docs on top of application commit `57b7b99`)                  |
-| Production deployment at audit | `dpl_WhL4cEUMQgPTsjghhCi75sudox3K`, Ready, aliased to the production URL |
-| Production build               | Next.js routes compiled; `/api/health` returned `supabase: reachable`    |
+| Item                           | Value                                                                 |
+| ------------------------------ | --------------------------------------------------------------------- |
+| Application                    | https://dineflow-pos-ten.vercel.app                                   |
+| Login                          | https://dineflow-pos-ten.vercel.app/login                             |
+| GitHub                         | https://github.com/yash0000chauhan/DineFlow-POS                       |
+| Branch                         | `main`                                                                |
+| Commit at audit start          | `6055727` (docs on top of application commit `57b7b99`)               |
+| Follow-up commits              | `d0592a4` PDF route types; `8d2c46e` CI compact-currency test         |
+| Production deployment at audit | Ready and aliased to the production URL                               |
+| Production build               | Next.js routes compiled; `/api/health` returned `supabase: reachable` |
 
 The original assignment PDF was not in the repository or on the Desktop. Compliance is
 judged against the documented assessment requirements in `README.md`, `docs/PRD.md` and
@@ -143,7 +144,11 @@ vulnerabilities. Those suites were last executed earlier on 2026-12-24. Firefox 
 
 GitHub Actions on `6055727` and `57b7b99` failed because `RouteContext` was missing.
 After that type fix, CI on `d0592a4` failed the Node 22 compact-currency assertion.
-Vercel production builds succeeded. Confirm the follow-up commit is green on GitHub Actions.
+On `8d2c46e`, `npm run check` and `format:check` passed, then `npm run build` failed.
+A local reproduction without Supabase env fails while prerendering `/invoices` because
+`NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are unset. GitHub
+Actions secrets for those public variables are not configured. Vercel production builds
+succeed because those variables are set on the Vercel project.
 
 ## Remaining limitations
 
@@ -154,5 +159,7 @@ and audit-log screens are not built. Leaked-password protection is disabled.
 ## Manual actions
 
 - Share the reviewer password privately.
-- Confirm GitHub Actions is green after the CI fixes are pushed.
+- Add GitHub Actions secrets `NEXT_PUBLIC_SUPABASE_URL` and
+  `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` so CI can build. Demo passwords are only needed
+  if CI should also run integration and E2E tests.
 - Optionally enable leaked-password protection if the Supabase plan allows.
