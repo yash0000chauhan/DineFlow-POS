@@ -8,13 +8,13 @@ reset the remote database or delete demo data.
 
 ## Latest Git commit and working tree status
 
-| Item | Value |
-| --- | --- |
-| Branch | `main` |
+| Item                  | Value                                                                                                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Branch                | `main`                                                                                                                                                                    |
 | Latest commit at stop | `f1f05a6020c6b75b288a39b58a098ea0bc4b1e51` (`f1f05a6`) — `docs: README, interview guide, demo script, submission, final QA report and screenshots` (2026-12-24 08:33 IST) |
-| Working tree at stop | Clean. No uncommitted application, test or secret files. |
-| Remote | None. GitHub has not been created or pushed. |
-| This handover | Documentation only, committed on top of `f1f05a6`. |
+| Working tree at stop  | Clean. No uncommitted application, test or secret files.                                                                                                                  |
+| Remote                | None. GitHub has not been created or pushed.                                                                                                                              |
+| This handover         | Documentation only, committed on top of `f1f05a6`.                                                                                                                        |
 
 `.env.local` and `playwright/.auth/` remain git-ignored. Demo passwords are not in the repository.
 
@@ -22,18 +22,18 @@ reset the remote database or delete demo data.
 
 P0 modules with `status: "done"` in `src/lib/modules.ts`:
 
-| Area | Features |
-| --- | --- |
-| Auth and shell | Email/password sign-in and sign-up, onboarding, role-filtered navigation, restaurant switcher, settings |
-| Dashboard | Live KPIs, date ranges, charts, best sellers, recent orders, occupancy, low stock |
-| Menu | Categories and items, photos, availability, archive, search and filters |
-| POS | Menu, cart, dine-in / takeaway / delivery, save, hold, send to kitchen, checkout |
-| Tables | Live floor, table management, Bill on occupied tables |
-| Orders | List, filters, detail, resume, cancel, void sent items |
-| Checkout | Discount with reason, service charge, tax (CGST/SGST with GSTIN), cash with change, UPI/card reference, split payments |
-| Invoices | History, invoice view, A4 PDF, print receipt; issued invoices and payments are immutable |
-| Kitchen | New / Preparing / Ready board, notes, delay highlight, cancelled strip; no prices |
-| Reports | Presets and custom range, breakdowns, transactions, formula-safe CSV export |
+| Area           | Features                                                                                                               |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Auth and shell | Email/password sign-in and sign-up, onboarding, role-filtered navigation, restaurant switcher, settings                |
+| Dashboard      | Live KPIs, date ranges, charts, best sellers, recent orders, occupancy, low stock                                      |
+| Menu           | Categories and items, photos, availability, archive, search and filters                                                |
+| POS            | Menu, cart, dine-in / takeaway / delivery, save, hold, send to kitchen, checkout                                       |
+| Tables         | Live floor, table management, Bill on occupied tables                                                                  |
+| Orders         | List, filters, detail, resume, cancel, void sent items                                                                 |
+| Checkout       | Discount with reason, service charge, tax (CGST/SGST with GSTIN), cash with change, UPI/card reference, split payments |
+| Invoices       | History, invoice view, A4 PDF, print receipt; issued invoices and payments are immutable                               |
+| Kitchen        | New / Preparing / Ready board, notes, delay highlight, cancelled strip; no prices                                      |
+| Reports        | Presets and custom range, breakdowns, transactions, formula-safe CSV export                                            |
 
 Payments are **recorded** (cash, UPI, card), never processed. Planned and hidden from navigation:
 inventory, customers, staff invitations, audit logs, AI insights.
@@ -81,15 +81,15 @@ What the page does: `src/app/onboarding/page.tsx` calls `requireUser()` and
 
 Follow-up loads (timeouts were **not** raised):
 
-| Condition | Result |
-| --- | --- |
-| Later full crawl | `/onboarding` redirected to `/dashboard` for every signed-in role |
-| 81 recorded `/onboarding` navigations (3 accounts) | **0 failures**, **0 failed requests** |
-| Sequential `/onboarding` (n=36) | median **1140 ms**, max **1981 ms** |
-| Mixed with `/orders` (n=12) | median **1169 ms**, max **1430 ms** |
-| 8 concurrent tabs (n=24) | median **2774 ms**, max **4137 ms** |
-| `/onboarding?new=1` (n=9) | median **431 ms**, max **578 ms**, stayed on the form |
-| All 81 onboarding loads | median **1201 ms**, max **4137 ms** |
+| Condition                                          | Result                                                            |
+| -------------------------------------------------- | ----------------------------------------------------------------- |
+| Later full crawl                                   | `/onboarding` redirected to `/dashboard` for every signed-in role |
+| 81 recorded `/onboarding` navigations (3 accounts) | **0 failures**, **0 failed requests**                             |
+| Sequential `/onboarding` (n=36)                    | median **1140 ms**, max **1981 ms**                               |
+| Mixed with `/orders` (n=12)                        | median **1169 ms**, max **1430 ms**                               |
+| 8 concurrent tabs (n=24)                           | median **2774 ms**, max **4137 ms**                               |
+| `/onboarding?new=1` (n=9)                          | median **431 ms**, max **578 ms**, stayed on the form             |
+| All 81 onboarding loads                            | median **1201 ms**, max **4137 ms**                               |
 
 Every successful `/onboarding` visit for a member ended as `307 /onboarding` then `200 /dashboard`.
 No redirect loop and no authentication bounce to login.
@@ -138,30 +138,30 @@ reproducible product defect was established before the stop. The working tree st
 
 ### Last full automated suites (Phase 5, executed 2026-12-24, recorded in `docs/FINAL_QA_REPORT.md`)
 
-| Suite | Result |
-| --- | --- |
-| `npm run format:check` / `typecheck` / `lint` | clean |
-| `npm test` | 146 passed, 17 files |
-| `npm run build` | pass |
-| `npm run test:integration` | 77 passed, 7 files |
-| `npm run test:e2e` (1440 + Pixel 7) | 135 passed, 14 skipped by design |
-| WebKit smoke (`E2E_CROSS_BROWSER=1`) | 2 passed |
-| Firefox smoke | not run (binary could not launch in this macOS sandbox) |
-| `npm run db:migrations` | 13 local = 13 remote |
-| `npm run db:advisors` | no errors; intentional RPC warnings + leaked-password warning |
-| `npm audit` | 0 vulnerabilities |
+| Suite                                         | Result                                                        |
+| --------------------------------------------- | ------------------------------------------------------------- |
+| `npm run format:check` / `typecheck` / `lint` | clean                                                         |
+| `npm test`                                    | 146 passed, 17 files                                          |
+| `npm run build`                               | pass                                                          |
+| `npm run test:integration`                    | 77 passed, 7 files                                            |
+| `npm run test:e2e` (1440 + Pixel 7)           | 135 passed, 14 skipped by design                              |
+| WebKit smoke (`E2E_CROSS_BROWSER=1`)          | 2 passed                                                      |
+| Firefox smoke                                 | not run (binary could not launch in this macOS sandbox)       |
+| `npm run db:migrations`                       | 13 local = 13 remote                                          |
+| `npm run db:advisors`                         | no errors; intentional RPC warnings + leaked-password warning |
+| `npm audit`                                   | 0 vulnerabilities                                             |
 
 These full suites were **not** re-run during the independent QA stop.
 
 ### Independent QA checks executed 2026-12-24 morning
 
-| Check | Result |
-| --- | --- |
-| Production build + route crawl | 126 OK + 8 anonymous; 0 logged issues |
-| Onboarding timing investigation | 81 loads, 0 failures, median 1201 ms, max 4137 ms |
-| QA cashier workflow | 29 passed, 1 failed (`saved order persists after reload`) |
-| QA financial/security script | 41 passed, 0 failed; settings and prices restored |
-| Responsive screenshots | captured at 5 widths; chip overflow noted at 768 px |
+| Check                           | Result                                                    |
+| ------------------------------- | --------------------------------------------------------- |
+| Production build + route crawl  | 126 OK + 8 anonymous; 0 logged issues                     |
+| Onboarding timing investigation | 81 loads, 0 failures, median 1201 ms, max 4137 ms         |
+| QA cashier workflow             | 29 passed, 1 failed (`saved order persists after reload`) |
+| QA financial/security script    | 41 passed, 0 failed; settings and prices restored         |
+| Responsive screenshots          | captured at 5 widths; chip overflow noted at 768 px       |
 
 No tests were started after the stop request. Running Playwright/Vitest processes: none.
 Port 3100 (QA production server): free. Local `npm run dev` on port 3000 was left running.

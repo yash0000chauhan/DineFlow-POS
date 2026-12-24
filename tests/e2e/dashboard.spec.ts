@@ -115,10 +115,13 @@ test.describe("kitchen dashboard", () => {
 });
 
 test.describe("restaurant without sales", () => {
-  test.use({ storageState: authFile("owner") });
+  // Coastal Curry House is seeded with no orders. Spice Route can accumulate cancelled
+  // orders, which correctly appear under Recent orders and hide the empty state.
+  test.use({ storageState: authFile("coastalOwner") });
 
   test("shows meaningful empty states instead of fake numbers", async ({ page }) => {
     await page.goto("/dashboard");
+    await expect(page.getByText("Coastal Curry House · Owner")).toBeVisible();
     await expect(page.getByText("The Urban Kitchen")).toHaveCount(0);
     await expect(page.getByTestId("kpi-revenue")).toContainText("₹0.00");
     await expect(page.getByText("No completed orders today")).toBeVisible();
