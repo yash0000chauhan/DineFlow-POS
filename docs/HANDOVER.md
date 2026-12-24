@@ -164,9 +164,17 @@ Port 3100 (QA production server): free. Local `npm run dev` on port 3000 was lef
 The 2026-12-24 production acceptance audit is in `docs/RELEASE_ACCEPTANCE.md`.
 Decision: ready for submission, with the documented limitations.
 
+## GitHub Actions
+
+Latest inspected run on `93c1717` failed at `npm run build`. `npm run check` and
+`format:check` passed. Add the two public Supabase variables as Actions secrets, then
+rerun the workflow. Do not put passwords or the service-role key in GitHub secrets
+unless CI should also run the database and browser suites.
+
 ## Remaining manual actions
 
 - Share the reviewer password separately with the hiring team. Do not put it in git.
+- Add GitHub Actions secrets for the two public Supabase variables, then rerun CI.
 - Enable `auth_leaked_password_protection` in the Supabase dashboard if the plan allows.
 - Optional: Firefox smoke, thermal printer, high invoice volume, Supabase Realtime.
 - Unique Vercel deployment URLs (not the production alias) currently require Vercel login.

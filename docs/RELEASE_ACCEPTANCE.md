@@ -144,11 +144,16 @@ vulnerabilities. Those suites were last executed earlier on 2026-12-24. Firefox 
 
 GitHub Actions on `6055727` and `57b7b99` failed because `RouteContext` was missing.
 After that type fix, CI on `d0592a4` failed the Node 22 compact-currency assertion.
-On `8d2c46e`, `npm run check` and `format:check` passed, then `npm run build` failed.
+On `8d2c46e` and `93c1717`, `npm run check` and `format:check` passed, then `npm run build`
+failed. Integration and E2E steps were skipped because `DEMO_PASSWORD` was empty.
 A local reproduction without Supabase env fails while prerendering `/invoices` because
-`NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are unset. GitHub
-Actions secrets for those public variables are not configured. Vercel production builds
-succeed because those variables are set on the Vercel project.
+`NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are unset.
+The workflow reads those values from GitHub Actions secrets. Listing or creating those
+secrets, and rerunning the workflow, requires GitHub authentication that was not available
+in this cleanup pass. Vercel production already has `NEXT_PUBLIC_SUPABASE_URL`,
+`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `NEXT_PUBLIC_SITE_URL`. Auth Site URL is
+`https://dineflow-pos-ten.vercel.app`. CI does not need `NEXT_PUBLIC_SITE_URL` for the
+current build failure.
 
 ## Remaining limitations
 
