@@ -115,6 +115,7 @@ navigation or unfinished placeholders were found on the audited screens.
 | ID   | Severity | Finding                                                                                        | Disposition                                     |
 | ---- | -------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------- |
 | RA-1 | P2       | GitHub Actions `npm run check` failed: `RouteContext` is missing until Next.js generates types | Fixed by typing the PDF route params explicitly |
+| RA-4 | P2       | After RA-1, CI on Node 22 failed `formatMoneyCompact` (`₹45.0K` vs `₹45K`)                     | Test now accepts both ICU compact forms         |
 | RA-2 | P3       | Unique Vercel deployment URLs require Vercel login; the production alias does not              | Documented; reviewers use the production URL    |
 | RA-3 | P3       | `auth_leaked_password_protection` disabled                                                     | Documented; may need a paid plan                |
 
@@ -140,8 +141,9 @@ No P0 or P1 production bug was found.
 Unit 146, integration 77, Playwright 135 passed / 14 skipped, WebKit 2/2, `npm audit` 0
 vulnerabilities. Those suites were last executed earlier on 2026-12-24. Firefox was not run.
 
-GitHub Actions on `6055727` and `57b7b99` failed at `npm run check` before this type fix.
-Vercel production builds succeeded.
+GitHub Actions on `6055727` and `57b7b99` failed because `RouteContext` was missing.
+After that type fix, CI on `d0592a4` failed the Node 22 compact-currency assertion.
+Vercel production builds succeeded. Confirm the follow-up commit is green on GitHub Actions.
 
 ## Remaining limitations
 
@@ -152,5 +154,5 @@ and audit-log screens are not built. Leaked-password protection is disabled.
 ## Manual actions
 
 - Share the reviewer password privately.
-- Confirm GitHub Actions is green after the typecheck fix is pushed.
+- Confirm GitHub Actions is green after the CI fixes are pushed.
 - Optionally enable leaked-password protection if the Supabase plan allows.

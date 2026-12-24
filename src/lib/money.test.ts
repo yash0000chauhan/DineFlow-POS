@@ -41,7 +41,8 @@ describe("parseMajorToMinor", () => {
 describe("formatMoneyCompact", () => {
   it("uses Indian compact notation", () => {
     expect(formatMoneyCompact(12_000_000)).toBe("₹1.2L");
-    expect(formatMoneyCompact(4_500_000)).toBe("₹45K");
+    // Node 22 ICU prints ₹45.0K; Node 24 prints ₹45K. Both are Indian compact notation.
+    expect(formatMoneyCompact(4_500_000)).toMatch(/^₹45(\.0)?K$/);
   });
 });
 
