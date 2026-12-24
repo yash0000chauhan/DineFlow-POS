@@ -438,3 +438,9 @@ WebKit smoke 2/2 · build, typecheck, lint, format clean · migrations 13/13 · 
 - GitHub remote and Vercel deployment need your repository URL and Vercel import (in progress).
 - `auth_leaked_password_protection` must be enabled in the Supabase dashboard (may require a paid
   plan).
+
+## Independent QA stop ✅ (2026-12-24, 09:23 IST)
+
+Independent QA against `f1f05a6` was stopped on request. No application code changed. Full
+suites were not re-run. Details, including the unreproduced `/onboarding` timeout and the
+unconfirmed save/reload workflow FAIL, are in `docs/HANDOVER.md`.
