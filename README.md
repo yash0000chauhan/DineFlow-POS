@@ -9,9 +9,9 @@ tested and publicly deployed restaurant billing system.
 
 |                      |                                                                                |
 | -------------------- | ------------------------------------------------------------------------------ |
-| **Live application** | **APP_URL**                                                                    |
-| **Login**            | **APP_URL**/login                                                              |
-| **Source**           | **REPO_URL**                                                                   |
+| **Live application** | https://dineflow-pos-ten.vercel.app                                            |
+| **Login**            | https://dineflow-pos-ten.vercel.app/login                                      |
+| **Source**           | https://github.com/yash0000chauhan/DineFlow-POS                                |
 | **Demo accounts**    | See [docs/SUBMISSION.md](docs/SUBMISSION.md) (passwords are shared separately) |
 
 > **Payments are recorded, not processed.** Cashiers record how a guest paid (cash, UPI, card or a

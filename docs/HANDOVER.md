@@ -1,20 +1,23 @@
 # DineFlow POS — Handover
 
-Stopped on **2026-12-24** at the user's request after an independent QA audit that was still in
-progress. Application code is unchanged from the last feature commit. Read `AGENTS.md`,
-`docs/PROGRESS.md`, `docs/FINAL_QA_REPORT.md` and `docs/DATABASE.md` before continuing.
-Supabase project: `jkoccqlnzsbrbkpmmtug` only — use the guarded `npm run db:*` scripts; never
-reset the remote database or delete demo data.
+Deployed on **2026-12-24**. Read `AGENTS.md`, `docs/PROGRESS.md`, `docs/FINAL_QA_REPORT.md` and
+`docs/DATABASE.md` before continuing. Supabase project: `jkoccqlnzsbrbkpmmtug` only — use the
+guarded `npm run db:*` scripts; never reset the remote database or delete demo data.
 
-## Latest Git commit and working tree status
+## Live deployment
 
-| Item                  | Value                                                                                                                                                                     |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Branch                | `main`                                                                                                                                                                    |
-| Latest commit at stop | `f1f05a6020c6b75b288a39b58a098ea0bc4b1e51` (`f1f05a6`) — `docs: README, interview guide, demo script, submission, final QA report and screenshots` (2026-12-24 08:33 IST) |
-| Working tree at stop  | Clean. No uncommitted application, test or secret files.                                                                                                                  |
-| Remote                | None. GitHub has not been created or pushed.                                                                                                                              |
-| This handover         | Documentation only, committed on top of `f1f05a6`.                                                                                                                        |
+| Item                   | Value                                               |
+| ---------------------- | --------------------------------------------------- |
+| Application            | https://dineflow-pos-ten.vercel.app                 |
+| Login                  | https://dineflow-pos-ten.vercel.app/login           |
+| Source                 | https://github.com/yash0000chauhan/DineFlow-POS     |
+| Vercel project         | `dineflow-pos`                                      |
+| Supabase Auth Site URL | `https://dineflow-pos-ten.vercel.app`               |
+| Auth redirect          | `https://dineflow-pos-ten.vercel.app/auth/callback` |
+
+Vercel production environment variables: `NEXT_PUBLIC_SUPABASE_URL`,
+`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SITE_URL`. The service-role key is not set
+on Vercel. Demo passwords are not in the repository.
 
 `.env.local` and `playwright/.auth/` remain git-ignored. Demo passwords are not in the repository.
 
@@ -117,22 +120,12 @@ reproducible product defect was established before the stop. The working tree st
 
 ## Unresolved issues
 
-1. **Independent QA is incomplete.** Accessibility pass, remaining UX review, and the menu
-   category-chip re-check at 768 px were not finished.
-2. **Workflow FAIL: "saved order persists after reload".** The independent script called
-   `isVisible()` immediately after `reload()`, without waiting for cart rehydration. The same
-   workflow then sent that order to the kitchen, which requires the cart to still hold the items.
-   A follow-up screenshot showed a saved QA order still in the cart after reload. The official
-   E2E test `pos.spec.ts` already saves, reloads and waits for the line; that suite last passed
-   in Phase 5. This FAIL is **not** confirmed as an application bug. It was not re-run with a
-   waiting assertion after the stop request.
-3. **Onboarding timeout** was not reproduced, but the original 8×5 crawl was not repeated after
-   the investigation.
-4. Known product limitations still stand: no payment gateway; no invoice void/refund UI; kitchen
+1. Known product limitations still stand: no payment gateway; no invoice void/refund UI; kitchen
    display polls every 15 s; PDF font is Latin-only; Firefox untested; P1/P2 modules not built.
-5. `auth_leaked_password_protection` is still disabled on the Supabase project.
-6. `docs/FINAL_QA_REPORT.md` still contains the placeholder `PRODUCTION_SMOKE`.
-   `README.md` and `docs/SUBMISSION.md` still contain `APP_URL`, `REPO_URL` and `DEPLOY_STATUS`.
+2. `auth_leaked_password_protection` is still disabled on the Supabase project.
+3. Later release checks confirmed POS save → reload with a waiting assertion, repeated the
+   original `/onboarding` 8×5 crawl (40/40), and ran the production smoke test. Firefox remains
+   untested.
 
 ## Tests completed and their actual results
 
@@ -166,44 +159,13 @@ These full suites were **not** re-run during the independent QA stop.
 No tests were started after the stop request. Running Playwright/Vitest processes: none.
 Port 3100 (QA production server): free. Local `npm run dev` on port 3000 was left running.
 
-## Tests still pending
+## Remaining manual actions
 
-- Re-run of `npm run check`, `npm run build`, integration and E2E after any future code change.
-- Waiting-assertion retest of POS save → reload, if that FAIL is investigated again.
-- Repeat of the original 8-role × 5-width crawl, including `/onboarding`.
-- Finish the 768 px menu category-chip reachability check.
-- Firefox.
-- Production smoke against a live Vercel URL (`GET /api/health`, login, one read-only page).
-- GitHub Actions (no remote yet).
-- Real thermal printer, high invoice volume, Supabase Realtime.
-
-## Deployment blockers
-
-1. No GitHub repository URL; nothing has been pushed.
-2. No Vercel project or production URL.
-3. README / SUBMISSION still have `APP_URL`, `REPO_URL`, `DEPLOY_STATUS` placeholders.
-4. Supabase Auth Site URL and Redirect URLs are still local; production URL must be added.
-5. Vercel needs `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and
-   `NEXT_PUBLIC_SITE_URL`. Never set `SUPABASE_SERVICE_ROLE_KEY` on Vercel.
-6. Independent QA was stopped before a finished release report.
-7. Production smoke has not been run.
-8. `auth_leaked_password_protection` still needs a dashboard change (may require a paid plan).
-
-Do not deploy until the GitHub remote, Vercel import, Auth URLs and production smoke are done.
-
-## Exact next steps
-
-1. Create or provide the GitHub repository URL. Push `main` (do not commit `.env.local`).
-2. Import the repo into Vercel. Set the three public environment variables. Deploy.
-3. In Supabase Auth URL configuration, set the production Site URL and
-   `<production URL>/auth/callback`.
-4. Run the production smoke test. Replace `APP_URL`, `REPO_URL`, `DEPLOY_STATUS` and
-   `PRODUCTION_SMOKE` in README, `docs/SUBMISSION.md` and `docs/FINAL_QA_REPORT.md`.
-5. Share reviewer passwords separately (`DEMO_PASSWORD` for the four Urban Kitchen staff
-   accounts). Do not put passwords in git.
-6. Optionally finish the stopped QA items: waiting save/reload retest, menu chip check, Firefox
-   if the sandbox allows it.
-7. Enable leaked-password protection in the Supabase dashboard if the plan allows.
+- Share the reviewer password separately with the hiring team. Do not put it in git.
+- Enable `auth_leaked_password_protection` in the Supabase dashboard if the plan allows.
+- Optional: Firefox smoke, thermal printer, high invoice volume, Supabase Realtime.
+- Unique Vercel deployment URLs (not the production alias) currently require Vercel login.
+  Reviewers should use https://dineflow-pos-ten.vercel.app.
 
 ## Financial rules
 

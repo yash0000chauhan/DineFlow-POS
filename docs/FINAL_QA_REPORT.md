@@ -68,9 +68,49 @@ permitted"), so Firefox support is not claimed.
   patterns: none found; `.env.local` and Playwright session files are git-ignored.
 - Demo passwords rotated (reviewer and private passwords differ); seeds refuse mismatched ids.
 
+## Release verification (executed 2026-12-24)
+
+Local re-check against a production build, before deployment:
+
+| Command                     | Result                                                                                         |
+| --------------------------- | ---------------------------------------------------------------------------------------------- |
+| `npm run check`             | typecheck, lint clean; 146 unit tests passed                                                   |
+| `npm run build`             | pass                                                                                           |
+| `npm run test:integration`  | first run: 77 tests passed, billing `afterAll` timed out; rerun 77/77                          |
+| `npm run test:e2e`          | first run: 133 passed, 2 failed (dashboard empty state); after test fix 135 passed, 14 skipped |
+| WebKit smoke                | 2/2                                                                                            |
+| `/onboarding` investigation | 103 loads, 0 failures, median 1062 ms, max 3559 ms; original 8×5 crawl 40/40                   |
+
+The dashboard empty-state test now uses Coastal Curry House, which is seeded with no orders.
+Spice Route can retain cancelled orders in Recent orders, which correctly hides “No orders yet”.
+
 ## Production smoke test
 
-**PRODUCTION_SMOKE**
+Executed 2026-12-24 against https://dineflow-pos-ten.vercel.app after Vercel production deploy.
+Supabase project `jkoccqlnzsbrbkpmmtug`. Data-changing steps used the isolated QA restaurant.
+
+| Check                            | Result                                                                                  |
+| -------------------------------- | --------------------------------------------------------------------------------------- |
+| Public `/` redirects to `/login` | pass                                                                                    |
+| `GET /api/health`                | 200, `supabase: reachable`                                                              |
+| Reviewer manager login           | pass (`Good afternoon, Sneha`, The Urban Kitchen)                                       |
+| Dashboard                        | pass; 4 open demo orders still present                                                  |
+| Menu and food images             | pass; Paneer Tikka image loaded, 38 items                                               |
+| QA POS + table Q2                | pass; order #464 sent, KOT 410                                                          |
+| Kitchen ticket                   | pass; no prices; Preparing → Ready                                                      |
+| Checkout cash                    | pass; payable ₹189.00, invoice `INV-000259`                                             |
+| PDF invoice                      | pass; items, tax ₹9.00, total INR 189.00, cash 200.00, change 11.00, date includes 2026 |
+| Reports and CSV                  | pass; CSV contains `INV-000259` with cash 189.00                                        |
+| Mobile navigation                | pass at 390 px                                                                          |
+| Logout                           | pass                                                                                    |
+| Browser console / HTTP ≥400      | 0 recorded                                                                              |
+
+The first smoke script marked the dashboard heading as failed because it checked visibility
+immediately after navigation. A waiting recheck confirmed the heading. No production-only
+application defect was found.
+
+Auth Site URL is `https://dineflow-pos-ten.vercel.app`. Redirect URLs include
+`https://dineflow-pos-ten.vercel.app/auth/callback` plus the local callback URLs.
 
 ## Bugs fixed in the final phase
 

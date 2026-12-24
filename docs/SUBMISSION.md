@@ -4,10 +4,10 @@
 | ----------------- | ------------------------------------------------------------- |
 | Project           | DineFlow POS — restaurant billing and management              |
 | Assessment        | GURU AI TECHNOLOGIES, 24-hour individual technical assignment |
-| Application URL   | **APP_URL**                                                   |
-| Login URL         | **APP_URL**/login                                             |
-| GitHub repository | **REPO_URL**                                                  |
-| Deployment status | **DEPLOY_STATUS**                                             |
+| Application URL   | https://dineflow-pos-ten.vercel.app                           |
+| Login URL         | https://dineflow-pos-ten.vercel.app/login                     |
+| GitHub repository | https://github.com/yash0000chauhan/DineFlow-POS               |
+| Deployment status | Live on Vercel; production smoke test passed on 2026-12-24    |
 
 ## Demo accounts (restaurant: The Urban Kitchen)
 
