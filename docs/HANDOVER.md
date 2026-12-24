@@ -1,7 +1,8 @@
 # DineFlow POS — Handover
 
-Current state after **Phase 4 (billing, payment recording, PDF invoices, kitchen display)**,
-committed on top of `97f73cc` (Phase 3). Read `AGENTS.md`, `docs/PROGRESS.md` and
+Current state after **Phase 5 (security hardening, sales reports, final acceptance)**. Final
+documentation: `README.md`, `docs/SUBMISSION.md`, `docs/FINAL_QA_REPORT.md`,
+`docs/INTERVIEW_GUIDE.md`, `docs/DEMO_SCRIPT.md`. Read `AGENTS.md`, `docs/PROGRESS.md` and
 `docs/DATABASE.md` before continuing. Supabase project: `jkoccqlnzsbrbkpmmtug` only — use the
 guarded `npm run db:*` scripts; never reset the remote database or delete demo data.
 
@@ -16,6 +17,7 @@ guarded `npm run db:*` scripts; never reset the remote database or delete demo d
 | Invoices  | History with search, date and method filters, pagination; invoice view; A4 PDF; thermal-style print receipt                                                                                    |
 | Kitchen   | New / Preparing / Ready board per KOT, notes, elapsed time, delay highlight, one-step actions, 15 s polling, cancelled strip with dismiss                                                      |
 | Dashboard | Revenue, orders, AOV, payment methods, best sellers, recent orders and occupancy update from real settlements                                                                                  |
+| Reports   | `/reports` with presets/custom range, breakdown, methods, order types, best sellers, trend, transactions, CSV export (owner, manager)                                                          |
 
 Payments are **recorded** (cash, UPI, card), never processed; no card data, CVV or PIN is
 collected, and references that look like card numbers are refused.
@@ -88,14 +90,23 @@ Phase 3 screenshots are in `docs/screenshots/phase-3/`.
 - Kitchen display polls (15 s) instead of Realtime; dismissed cancellations are remembered per
   device only.
 - PDF font is Latin-only (non-Latin names print as "?"; amounts labelled INR).
-- Kitchen staff can read order line prices through the API (not shown in the UI).
 - No discount approval threshold (a reason is required and audited).
 - The four seeded live Urban Kitchen orders remain open by design; the QA restaurant accumulates
   test invoices (immutable by design).
 - `auth_leaked_password_protection` must be enabled in the Supabase dashboard.
 
-## Next phase (Phase 5 — not started)
+## Phase 5 additions
 
-Reports (date-range sales, tax and payment-method summaries, CSV export from SQL aggregates),
-final acceptance testing across roles, production deployment to Vercel with environment setup and
-a smoke run against the deployed URL.
+- Migrations `20261224020000_restrict_order_amounts.sql` (column grants, `order_subtotals`,
+  `order_line_prices`) and `20261224030000_sales_report.sql`; 13 migrations, local = remote.
+- Passwords: `DEMO_PASSWORD` (reviewer accounts) and `DEMO_PRIVATE_PASSWORD` (all others) in
+  `.env.local`; seeds never change existing passwords; rotate with
+  `npm run db:rotate-passwords -- --confirm`.
+- Tests: `tests/integration/financial-access.test.ts`, `tests/integration/reports.test.ts`,
+  `tests/e2e/reports.spec.ts`, `tests/e2e/cross-browser.spec.ts` (`E2E_CROSS_BROWSER=1`).
+
+## Next steps
+
+Push to the GitHub repository, import into Vercel with the three public environment variables,
+set the Supabase Auth site and redirect URLs, run the production smoke test, fill in the URLs in
+`README.md` and `docs/SUBMISSION.md`.

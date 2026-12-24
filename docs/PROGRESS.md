@@ -404,6 +404,37 @@ exactly to the total; cash may exceed its share (change is recorded).
 - Each cashier discount needs a reason but there is no approval threshold.
 - `auth_leaked_password_protection` still requires enabling in the Supabase dashboard.
 
-## Phase 5 — Reports, Final Acceptance and Deployment ⏳ next
+## Phase 5 — Security hardening, reports, final acceptance ✅ (2026-12-24) · deployment ⏳
 
-See `docs/IMPLEMENTATION_PLAN.md`.
+### Delivered
+
+- **Security:** kitchen staff can no longer read order money through the API. Column grants on
+  `orders`/`order_items` exclude `subtotal`/`unit_price`; `order_subtotals` and
+  `order_line_prices` return amounts only to owner, manager, cashier and waiter;
+  `dashboard_metrics` runs with definer rights (`20261224020000_restrict_order_amounts.sql`).
+- **Seeds:** demo and QA seeds refuse fixed ids or emails that belong to other accounts, never
+  reset existing passwords, and the QA seed verifies the QA owner, restaurant and memberships.
+  Demo passwords rotated with approval into a reviewer password (4 Urban staff accounts) and a
+  private password (owners, QA, other restaurants) via `npm run db:rotate-passwords -- --confirm`.
+- **Sales reports** (`/reports`, `sales_report`, `/api/reports/sales` CSV): presets and custom
+  range in the restaurant time zone; gross, discounts, net, service charge, tax, total billed,
+  collected, order types, payment methods, best sellers, trend, transactions; formula-safe CSV.
+- **UX:** honest login copy, consistent "Tax" labels, empty dashboard links to the last 30 days.
+- **Tests:** financial-access and reports integration suites; acceptance workflow with service
+  charge and report reconciliation; reports E2E; WebKit smoke tests (Firefox could not launch
+  here).
+- **Docs:** README, INTERVIEW_GUIDE, DEMO_SCRIPT, SUBMISSION, FINAL_QA_REPORT, final screenshots
+  (`docs/screenshots/final`).
+
+### Verification (executed 2026-12-24)
+
+Unit 146/146 (17 files) · integration 77/77 (7 files) · E2E 135 passed, 14 skipped by design ·
+WebKit smoke 2/2 · build, typecheck, lint, format clean · migrations 13/13 · advisors no errors ·
+`npm audit` 0 vulnerabilities · git history secret scan clean. Details in
+`docs/FINAL_QA_REPORT.md`.
+
+### Remaining
+
+- GitHub remote and Vercel deployment need your repository URL and Vercel import (in progress).
+- `auth_leaked_password_protection` must be enabled in the Supabase dashboard (may require a paid
+  plan).

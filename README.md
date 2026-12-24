@@ -1,114 +1,181 @@
 # DineFlow POS
 
-Restaurant billing and management software: point of sale, table management, kitchen display,
-billing with payment recording, invoices, menu management, reports and settings.
+Restaurant billing and management web application: point of sale, tables, orders, kitchen display,
+checkout with payment recording, invoices (PDF and print), menu management, dashboard, sales
+reports and settings — multi-restaurant and role-based.
 
-> **Status:** Phase 4 complete — authentication, onboarding, roles, settings, analytics dashboard,
-> menu management, POS, tables, orders, checkout with payment recording (cash, UPI, card, split),
-> invoices with PDF and print receipts, and the kitchen display. Reports and deployment follow —
-> see [`docs/PROGRESS.md`](docs/PROGRESS.md) and [`docs/HANDOVER.md`](docs/HANDOVER.md).
+Built as an individual 24-hour technical assessment for **GURU AI TECHNOLOGIES**: a complete,
+tested and publicly deployed restaurant billing system.
 
-## Tech stack
+|                      |                                                                                |
+| -------------------- | ------------------------------------------------------------------------------ |
+| **Live application** | **APP_URL**                                                                    |
+| **Login**            | **APP_URL**/login                                                              |
+| **Source**           | **REPO_URL**                                                                   |
+| **Demo accounts**    | See [docs/SUBMISSION.md](docs/SUBMISSION.md) (passwords are shared separately) |
 
-Next.js 16 (App Router) · React 19 · TypeScript (strict) · Tailwind CSS v4 · shadcn/ui ·
-Supabase (Postgres, Auth, Realtime) · Zod · React Hook Form · Zustand · Recharts · Lucide ·
-Sonner · jsPDF · Vitest · Playwright · Vercel.
+> **Payments are recorded, not processed.** Cashiers record how a guest paid (cash, UPI, card or a
+> split). DineFlow never charges a card or UPI account and stores no card numbers, CVVs or PINs.
 
-## Getting started
+![Dashboard](docs/screenshots/final/02-dashboard.jpg)
 
-Requirements: Node.js ≥ 22, npm, a Supabase project linked with the Supabase CLI
-(`npx supabase login` and `npx supabase link --project-ref <ref>`).
+| POS                                               | Checkout                                            | Kitchen display                                          |
+| ------------------------------------------------- | --------------------------------------------------- | -------------------------------------------------------- |
+| ![POS](docs/screenshots/final/05-pos.jpg)         | ![Checkout](docs/screenshots/final/06-checkout.jpg) | ![Kitchen](docs/screenshots/final/08-kitchen.jpg)        |
+| **Invoice**                                       | **Sales reports**                                   | **Mobile checkout**                                      |
+| ![Invoice](docs/screenshots/final/07-invoice.jpg) | ![Reports](docs/screenshots/final/09-reports.jpg)   | ![Mobile](docs/screenshots/final/11-checkout-mobile.jpg) |
+
+## Features
+
+- **Point of sale** — menu with photos, search and categories; cart with quantities and
+  preparation notes; dine-in (table), takeaway and delivery (customer details); save, hold, send to
+  kitchen; resume open orders; mobile bottom-sheet cart.
+- **Tables** — live floor (status comes from open orders), start/open/bill an order, manage tables.
+- **Orders** — searchable, filterable history; order details; cancel with a reason; managers can
+  void items already sent to the kitchen.
+- **Kitchen display** — New → Preparing → Ready → Served per kitchen ticket (KOT), elapsed time,
+  delay highlight, preparation notes, voided items and cancelled orders. No prices are shown or
+  readable by kitchen staff.
+- **Checkout** — discount (percent or rupees, reason required), service charge, tax (CGST/SGST
+  split when a GSTIN is configured), cash with change, UPI/card with reference, split payments,
+  clear explanations when an order can't be billed, success screen.
+- **Invoices** — history with search and filters, invoice view, A4 PDF download, compact print
+  receipt; issued invoices and payments are immutable.
+- **Dashboard** — revenue, completed orders, average order value, occupancy, trend, payment mix,
+  best sellers, recent orders, low stock.
+- **Sales reports** — today, yesterday, 7/30 days or a custom range; gross sales, discounts, net
+  sales, service charge, tax, total billed, payments collected, order types, payment methods, best
+  sellers, trend, transactions and CSV export.
+- **Menu and settings** — categories, items with photos, availability, archive; restaurant
+  details, tax and service-charge rates, invoice prefix, receipt footer.
+
+## Technology
+
+Next.js 16 (App Router, Server Actions) · React 19 · TypeScript (strict) · Tailwind CSS v4 ·
+shadcn/ui · Supabase (Postgres, Auth, Storage) · Zod · React Hook Form · Zustand · Recharts ·
+jsPDF · Lucide · Sonner · Vitest · Playwright · Vercel.
+
+## Architecture
+
+```
+Browser ── Server Components / Server Actions / Route Handlers (Next.js on Vercel)
+                    │  user's JWT only (no service-role key in the app)
+                    ▼
+            Supabase Postgres: RLS on every table, column grants,
+            SECURITY DEFINER functions for every money or multi-row write
+```
+
+- Feature folders in `src/features/<module>` (schemas, actions, queries, components).
+- Every Server Action: Zod `safeParse` → `authorize(permission)` → query/RPC → `ActionResult`.
+- Money-critical work runs in Postgres functions: `save_order`, `send_order_to_kitchen`,
+  `cancel_order`, `cancel_order_item`, `settle_order`, `set_ticket_status`.
+- Analytics: `dashboard_metrics` and `sales_report` aggregate real invoice and payment rows.
+
+Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/DATABASE.md](docs/DATABASE.md) ·
+[docs/INTERVIEW_GUIDE.md](docs/INTERVIEW_GUIDE.md).
+
+## Roles
+
+| Capability                                   | Owner | Manager | Cashier | Waiter |   Kitchen   |
+| -------------------------------------------- | :---: | :-----: | :-----: | :----: | :---------: |
+| Dashboard (money figures)                    |   ✓   |    ✓    |    ✓    |   –    |      –      |
+| POS, tables, orders                          |   ✓   |    ✓    |    ✓    |   ✓    | view orders |
+| Order amounts                                |   ✓   |    ✓    |    ✓    |   ✓    |      –      |
+| Checkout, invoices                           |   ✓   |    ✓    |    ✓    |   –    |      –      |
+| Kitchen display                              |   ✓   |    ✓    |    –    |   –    |      ✓      |
+| Void sent items, cancel sent orders          |   ✓   |    ✓    |    –    |   –    |      –      |
+| Menu and table management, settings, reports |   ✓   |    ✓    |    –    |   –    |      –      |
+
+The same rules are enforced in Server Actions and in the database (RLS, column grants, role checks
+inside functions). See `src/lib/auth/permissions.ts`.
+
+## Financial rules
+
+All amounts are integer paise; rates are basis points (500 = 5%). For every bill:
+
+1. Subtotal = sum of quantity × unit price (prices copied onto the order line when it was added).
+2. Discount = `round(subtotal × percent)` or a flat amount ≤ subtotal.
+3. Service charge = `round((subtotal − discount) × rate)`.
+4. Tax = `round((subtotal − discount + service charge) × rate)`.
+5. Total = subtotal − discount + service charge + tax.
+
+Each step rounds half-up to the paisa. `calculateBill` (`src/lib/money.ts`) and `settle_order`
+use the same rules and are parity-tested. Example: ₹1,000 with 10% off and 5% tax → ₹100
+discount, ₹45 tax, ₹945 payable; ₹1,000 cash → ₹55 change. Payments must add up exactly to the
+total. The tax is shown as CGST + SGST halves only when the restaurant has a GSTIN; DineFlow does
+not claim statutory GST compliance.
+
+## Local setup
+
+Requirements: Node.js 22+, a Supabase project, the Supabase CLI (via `npx`).
 
 ```bash
 npm install
-cp .env.example .env.local   # Supabase URL + publishable key, SUPABASE_PROJECT_REF, DEMO_PASSWORD
-npm run db:push -- --yes     # apply migrations to the linked project
-npm run db:seed              # idempotent demo data and demo accounts
-npm run dev                  # http://localhost:3000
+cp .env.example .env.local        # fill in the values (see below)
+npx supabase link --project-ref <your-project-ref>
+npm run db:push -- --yes          # apply supabase/migrations
+npm run db:seed                   # demo restaurants, menu, history and accounts (idempotent)
+npm run dev                       # http://localhost:3000
 ```
 
-Without Supabase credentials the app still builds; the login page and `/api/health` report that the
-backend is not configured.
+Environment variables (names only; never commit values):
 
-## Demo accounts
+| Variable                                 | Used by                                    |
+| ---------------------------------------- | ------------------------------------------ |
+| `NEXT_PUBLIC_SUPABASE_URL`               | app (browser and server)                   |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`   | app (browser and server)                   |
+| `NEXT_PUBLIC_SITE_URL`                   | auth email links (set to the deployed URL) |
+| `SUPABASE_PROJECT_REF`                   | guard for the `db:*` scripts               |
+| `DEMO_PASSWORD`, `DEMO_PRIVATE_PASSWORD` | seeds and tests only                       |
 
-All demo accounts use the password stored in `DEMO_PASSWORD` in `.env.local` (set when seeding;
-it is never committed).
+`npm run db:*` scripts refuse to run unless the linked project matches `SUPABASE_PROJECT_REF`.
+Seeds never overwrite existing accounts or passwords; `npm run db:rotate-passwords -- --confirm`
+rotates demo passwords explicitly.
 
-**The Urban Kitchen** is the primary demo restaurant (full menu with photos and 30 days of sales).
+## Tests
 
-| Email                                | Role                                                     | Restaurant                          |
-| ------------------------------------ | -------------------------------------------------------- | ----------------------------------- |
-| `owner@urbankitchen.example.com`     | Owner                                                    | The Urban Kitchen                   |
-| `manager@urbankitchen.example.com`   | Manager                                                  | The Urban Kitchen                   |
-| `cashier@urbankitchen.example.com`   | Cashier                                                  | The Urban Kitchen                   |
-| `waiter@urbankitchen.example.com`    | Waiter                                                   | The Urban Kitchen                   |
-| `kitchen@urbankitchen.example.com`   | Kitchen                                                  | The Urban Kitchen                   |
-| `owner@spiceroute.example.com`       | Owner                                                    | Spice Route Bistro                  |
-| `manager@spiceroute.example.com`     | Manager                                                  | Spice Route Bistro                  |
-| `cashier@spiceroute.example.com`     | Cashier                                                  | Spice Route Bistro                  |
-| `waiter@spiceroute.example.com`      | Waiter                                                   | Spice Route Bistro                  |
-| `kitchen@spiceroute.example.com`     | Kitchen                                                  | Spice Route Bistro                  |
-| `owner@coastalcurry.example.com`     | Owner                                                    | Coastal Curry House (second tenant) |
-| `qa.onboarding@dineflow.example.com` | Owner of a restaurant created by the onboarding E2E test | QA Onboarding Kitchen               |
-| `qa.cashier@dineflow.example.com`    | Cashier (billing tests)                                  | QA Onboarding Kitchen               |
-| `qa.kitchen@dineflow.example.com`    | Kitchen (kitchen display tests)                          | QA Onboarding Kitchen               |
+| Command                                                    | What it runs                                                                     |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `npm run check`                                            | typecheck, ESLint, Vitest unit tests                                             |
+| `npm run format:check`                                     | Prettier                                                                         |
+| `npm run build`                                            | production build                                                                 |
+| `npm run test:integration`                                 | database tests against Supabase with real accounts (RLS, money, concurrency)     |
+| `npm run test:e2e`                                         | Playwright, desktop 1440 px and Pixel 7 (builds and starts the app on port 3100) |
+| `E2E_CROSS_BROWSER=1 npx playwright test --project=webkit` | smoke tests in WebKit                                                            |
+| `npm run db:advisors`                                      | Supabase security and performance advisors                                       |
 
-New accounts can sign up at `/signup`; Supabase sends a confirmation email, then the user creates
-their restaurant on `/onboarding`.
-
-## Scripts
-
-| Script                            | Description                                                                          |
-| --------------------------------- | ------------------------------------------------------------------------------------ |
-| `npm run dev`                     | Start the development server                                                         |
-| `npm run build` / `npm start`     | Production build / serve                                                             |
-| `npm run check`                   | Typecheck, lint and unit tests                                                       |
-| `npm test`                        | Vitest unit tests                                                                    |
-| `npm run test:integration`        | RLS and authorization tests against Supabase with real demo accounts                 |
-| `npm run test:e2e`                | Playwright E2E (desktop + mobile); run `npx playwright install chromium` once        |
-| `npm run db:push` / `db:push:dry` | Apply / preview migrations on the linked project (guarded by `SUPABASE_PROJECT_REF`) |
-| `npm run db:types`                | Regenerate `src/types/database.ts` from the live schema                              |
-| `npm run db:seed`                 | Seed demo data (idempotent, never deletes)                                           |
-| `npm run db:advisors`             | Supabase security and performance advisors                                           |
-| `npm run format`                  | Prettier                                                                             |
-
-## Project structure
-
-```
-src/app/              routes: (auth) login/signup, (app) dashboard/settings, onboarding, auth callback
-src/proxy.ts          session refresh and route protection (Next.js 16 proxy)
-src/features/         one folder per module (actions, queries, schemas, components)
-src/components/       ui (shadcn), layout (sidebar, header), shared
-src/lib/              auth (session, permissions), supabase clients, env, money, module registry
-supabase/migrations   SQL schema, RLS policies, functions
-supabase/seed         demo data template
-scripts/              guarded Supabase CLI wrappers and seeding
-tests/                unit (next to source), integration, e2e
-docs/                 PRD, architecture, database, plan, test plan, progress
-```
-
-## Documentation
-
-- [Product requirements](docs/PRD.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Database](docs/DATABASE.md)
-- [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
-- [Test plan](docs/TEST_PLAN.md)
-- [Progress log](docs/PROGRESS.md)
-
-## Security
-
-- Row Level Security on every table; `anon` has no table privileges; composite tenant foreign keys.
-- Role checks in every Server Action (`authorize(permission)`) and again in RLS.
-- Zod validation on every server input; same-origin `next=` redirects only.
-- No service-role key in the application runtime; financial tables are write-protected.
-- Audit log of settings and membership changes; security headers via `next.config.ts`.
-
-See [`.cursor/rules/security.mdc`](.cursor/rules/security.mdc).
+Data-changing tests use an isolated QA restaurant; the demo restaurant is only read. Latest
+results: [docs/FINAL_QA_REPORT.md](docs/FINAL_QA_REPORT.md).
 
 ## Deployment
 
-Vercel with `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and
-`NEXT_PUBLIC_SITE_URL`. Add the deployed URL to Supabase Auth → URL configuration (site URL and
-redirect URLs) so confirmation emails link back correctly. Health check: `GET /api/health`.
+Vercel (Hobby plan) builds the repository with the default Next.js settings.
+
+1. Import the GitHub repository in Vercel.
+2. Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and
+   `NEXT_PUBLIC_SITE_URL` (the production URL) for Production.
+3. In Supabase → Authentication → URL configuration, set the Site URL to the production URL and
+   add `<production URL>/auth/callback` to Redirect URLs.
+4. Check `GET /api/health` returns `"supabase": "reachable"`.
+
+## Security
+
+- Row Level Security on every table, scoped by restaurant membership; `anon` has no table access.
+- Column grants keep `order_items.unit_price` and `orders.subtotal` away from kitchen staff;
+  amounts are served by role-checked functions.
+- Server Actions and route handlers validate input with Zod and check roles; the database checks
+  again. No service-role key in the application.
+- Invoices and payments cannot be updated or deleted (triggers); settlement is idempotent and
+  locks the order.
+- Security headers in `next.config.ts`; `next=` redirects are same-origin only.
+
+## Known limitations
+
+- Payment recording only (no gateway); no refunds, credit notes or invoice voiding in the UI.
+- Kitchen display polls every 15 seconds (no Supabase Realtime).
+- PDF uses a Latin-only built-in font: ₹ appears as "INR" and non-Latin item names as "?".
+- Invoice line order follows insertion order (deterministic, but not guaranteed cart order).
+- No inventory movements, customer, staff-invitation, audit-log or AI screens (planned modules).
+- Tested in Chromium and WebKit; Firefox not tested.
+
+More in [docs/PROGRESS.md](docs/PROGRESS.md) and [docs/HANDOVER.md](docs/HANDOVER.md).
